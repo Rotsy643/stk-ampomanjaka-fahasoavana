@@ -1,0 +1,247 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeft, Plus, Send, Users, User, X, Check } from "lucide-react";
+
+type Member = { id: number; name: string };
+type Conversation = {
+  id: number; is_group: number; name: string;
+  last_message: string | null; last_at: string | null; members: Member[];
+};
+type Message = { id: number; content: string; user_id: number; author_name: string; created_at: string };
+
+export default function ChatPage() {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [active, setActive] = useState<Conversation | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [meId, setMeId] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const [showNew, setShowNew] = useState(false);
+  const [users, setUsers] = useState<Member[]>([]);
+  const [selected, setSelected] = useState<number[]>([]);
+  const [groupName, setGroupName] = useState("");
+  const [isGroup, setIsGroup] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  const loadConversations = useCallback(async () => {
+    const [convRes, meRes] = await Promise.all([fetch("/api/conversations"), fetch("/api/auth/me")]);
+    const { conversations } = await convRes.json();
+    const { user } = await meRes.json();
+    setConversations(conversations || []);
+    setMeId(user?.id ?? null);
+  }, []);
+
+  useEffect(() => {
+    loadConversations();
+    const t = setInterval(loadConversations, 5000);
+    return () => clearInterval(t);
+  }, [loadConversations]);
+
+  const loadMessages = useCallback(async () => {
+    if (!active) return;
+    const res = await fetch(`/api/conversations/${active.id}/messages`);
+    if (!res.ok) return;
+    const { messages } = await res.json();
+    setMessages(messages || []);
+  }, [active]);
+
+  useEffect(() => {
+    if (!active) return;
+    loadMessages();
+    const t = setInterval(loadMessages, 3000);
+    return () => clearInterval(t);
+  }, [active, loadMessages]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  async function openNew() {
+    setShowNew(true);
+    setSelected([]); setGroupName(""); setIsGroup(false);
+    const res = await fetch("/api/users");
+    const { users } = await res.json();
+    setUsers((users || []).filter((u: Member) => u.id !== meId));
+  }
+
+  async function createConversation() {
+    if (isGroup) {
+      if (!groupName.trim()) return;
+      const res = await fetch("/api/conversations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: groupName, is_group: true }),
+      });
+      if (res.ok) {
+        setShowNew(false);
+        await loadConversations();
+      }
+      return;
+    }
+    if (selected.length === 0) return;
+    const res = await fetch("/api/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ member_ids: selected, is_group: false }),
+    });
+    if (res.ok) {
+      setShowNew(false);
+      await loadConversations();
+    }
+  }
+
+  async function sendMessage() {
+    const text = draft.trim();
+    if (!text || !active) return;
+    setDraft("");
+    await fetch(`/api/conversations/${active.id}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: text }),
+    });
+    await loadMessages();
+    await loadConversations();
+  }
+
+  function convTitle(c: Conversation) {
+    if (c.is_group) return c.name || "Groupe";
+    const other = c.members.find(m => m.id !== meId);
+    return other?.name || "Conversation";
+  }
+
+  return (
+    <div className="flex h-[calc(100vh-8.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-6rem)]">
+      {/* Liste conversations */}
+      <div className={`flex w-full flex-col border-r border-slate-100 sm:w-80 sm:shrink-0 ${active ? "hidden sm:flex" : "flex"}`}>
+        <div className="flex items-center justify-between border-b border-slate-100 p-4">
+          <h1 className="font-bold text-slate-800">Messages</h1>
+          <button onClick={openNew} className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">
+            <Plus size={14} /> Nouveau
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          {conversations.length === 0 && (
+            <p className="p-6 text-center text-sm text-slate-400">Aucune conversation. Cliquez sur « Nouveau » pour commencer.</p>
+          )}
+          {conversations.map(c => (
+            <button key={c.id} onClick={() => setActive(c)}
+              className={`flex w-full items-center gap-3 border-b border-slate-50 px-4 py-3 text-left transition hover:bg-slate-50 ${active?.id === c.id ? "bg-brand-50" : ""}`}>
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white ${c.is_group ? "bg-gradient-to-br from-emerald-500 to-emerald-400" : "bg-gradient-to-br from-brand-500 to-brand-400"}`}>
+                {c.is_group ? <Users size={17} /> : <User size={17} />}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-slate-800">{convTitle(c)}</p>
+                <p className="truncate text-xs text-slate-400">{c.last_message || "Nouvelle conversation"}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Fil de discussion */}
+      <div className={`flex min-w-0 flex-1 flex-col ${active ? "flex" : "hidden sm:flex"}`}>
+        {!active ? (
+          <div className="flex flex-1 items-center justify-center p-6 text-center text-slate-400">
+            Sélectionnez une conversation pour discuter.
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-3 border-b border-slate-100 p-3">
+              <button onClick={() => setActive(null)} className="rounded-lg p-2 hover:bg-slate-100 sm:hidden">
+                <ArrowLeft size={18} />
+              </button>
+              <div className={`flex h-9 w-9 items-center justify-center rounded-full text-white ${active.is_group ? "bg-emerald-500" : "bg-brand-500"}`}>
+                {active.is_group ? <Users size={15} /> : <User size={15} />}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-slate-800">{convTitle(active)}</p>
+                <p className="truncate text-xs text-slate-400">
+                  {active.is_group ? `${active.members.length} membres` : "Message privé"}
+                </p>
+              </div>
+            </div>
+            <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-4">
+              {messages.map(m => {
+                const mine = m.user_id === meId;
+                return (
+                  <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-gradient-to-r from-brand-600 to-brand-500 text-white" : "rounded-bl-md bg-white text-slate-800"}`}>
+                      {!mine && active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600">{m.author_name}</p>}
+                      <p className="whitespace-pre-wrap">{m.content}</p>
+                      <p className={`mt-1 text-right text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
+                        {new Date(m.created_at + "Z").toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+              <div ref={bottomRef} />
+            </div>
+            <div className="flex gap-2 border-t border-slate-100 p-3">
+              <input className="input" placeholder="Écrire un message…" value={draft}
+                onChange={e => setDraft(e.target.value)}
+                onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendMessage()} />
+              <button onClick={sendMessage} className="btn-primary !px-4" disabled={!draft.trim()}>
+                <Send size={16} />
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* Nouvelle conversation */}
+      {showNew && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={() => setShowNew(false)}>
+          <div className="card w-full max-w-md p-5" onClick={e => e.stopPropagation()}>
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-bold text-slate-800">Nouvelle conversation</h2>
+              <button onClick={() => setShowNew(false)} className="rounded-lg p-2 hover:bg-slate-100"><X size={18} /></button>
+            </div>
+            <div className="mb-4 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+              <button onClick={() => setIsGroup(false)}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${!isGroup ? "bg-white text-brand-700 shadow-sm" : "text-slate-500"}`}>
+                <User size={14} /> Privé
+              </button>
+              <button onClick={() => setIsGroup(true)}
+                className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold ${isGroup ? "bg-white text-brand-700 shadow-sm" : "text-slate-500"}`}>
+                <Users size={14} /> Groupe
+              </button>
+            </div>
+            {isGroup ? (
+              <>
+                <input className="input mb-2" placeholder="Nom du groupe (ex: Pupitre Soprano)"
+                  value={groupName} onChange={e => setGroupName(e.target.value)} />
+                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                  Tous les membres de la chorale ({users.length + 1}) seront automatiquement ajoutés au groupe.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mb-2 text-xs font-semibold text-slate-500">Choisir un membre :</p>
+                <div className="mb-4 max-h-56 space-y-1 overflow-y-auto">
+                  {users.map(u => {
+                    const checked = selected.includes(u.id);
+                    return (
+                      <button key={u.id}
+                        onClick={() => setSelected(prev => checked ? [] : [u.id])}
+                        className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition ${checked ? "bg-brand-50 text-brand-700" : "hover:bg-slate-50"}`}>
+                        <div className={`flex h-5 w-5 items-center justify-center rounded-full border ${checked ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300"}`}>
+                          {checked && <Check size={12} />}
+                        </div>
+                        <span className="font-medium">{u.name}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            <button onClick={createConversation} className="btn-primary w-full"
+              disabled={isGroup ? !groupName.trim() : selected.length === 0}>
+              {isGroup ? "Créer le groupe (tous les membres)" : "Démarrer la discussion"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

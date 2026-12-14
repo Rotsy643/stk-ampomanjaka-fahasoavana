@@ -1,0 +1,44 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { withUser } from "@/lib/api";
+
+function isMember(convId: number, userId: number) {
+  const conv = db.prepare("SELECT is_group FROM conversations WHERE id = ?").get(convId) as
+    | { is_group: number }
+    | undefined;
+  if (!conv) return false;
+  if (conv.is_group) return true;
+  return !!db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ?")
+    .get(convId, userId);
+}
+
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withUser(async (user) => {
+    const { id } = await params;
+    const convId = Number(id);
+    if (!isMember(convId, user.id)) {
+      return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+    }
+    const messages = db.prepare(`
+      SELECT m.*, u.name as author_name FROM messages m
+      JOIN users u ON u.id = m.user_id
+      WHERE m.conversation_id = ? ORDER BY m.created_at ASC, m.id ASC LIMIT 500
+    `).all(convId);
+    return NextResponse.json({ messages });
+  });
+}
+
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withUser(async (user) => {
+    const { id } = await params;
+    const convId = Number(id);
+    if (!isMember(convId, user.id)) {
+      return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
+    }
+    const { content } = await req.json();
+    if (!content?.trim()) return NextResponse.json({ error: "Message vide" }, { status: 400 });
+    const info = db.prepare("INSERT INTO messages (conversation_id, user_id, content) VALUES (?, ?, ?)")
+      .run(convId, user.id, content.trim());
+    return NextResponse.json({ ok: true, id: info.lastInsertRowid });
+  });
+}

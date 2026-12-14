@@ -1,0 +1,252 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ImagePlus, Video, Megaphone, Heart, MessageSquare, Send, Loader2, Info } from "lucide-react";
+
+type Media = { url: string; type: string };
+type Comment = { id: number; content: string; author_name: string; created_at: string; user_id: number };
+type Post = {
+  id: number; content: string; media: Media[]; is_news: number; created_at: string;
+  author_name: string; user_id: number;
+  like_count: number; liked_by_me: number; comment_count: number; comments: Comment[];
+};
+
+type Me = { id: number; name: string; role: string };
+
+function MediaGrid({ media }: { media: Media[] }) {
+  if (!media.length) return null;
+  const images = media.filter(m => m.type.startsWith("image/"));
+  const videos = media.filter(m => m.type.startsWith("video/"));
+  return (
+    <div className="mt-3 grid gap-2">
+      {videos.map(m => (
+        <video key={m.url} src={m.url} controls className="w-full rounded-xl bg-black" />
+      ))}
+      {images.length > 0 && (
+        <div className={`grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+          {images.map(m => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={m.url} src={m.url} alt="" className="w-full rounded-xl object-cover max-h-96" />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function AccueilPage() {
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [me, setMe] = useState<Me | null>(null);
+  const [content, setContent] = useState("");
+  const [isNews, setIsNews] = useState(false);
+  const [media, setMedia] = useState<Media[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [commentDraft, setCommentDraft] = useState<Record<number, string>>({});
+  const fileRef = useRef<HTMLInputElement>(null);
+  const videoRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    const [postsRes, meRes] = await Promise.all([
+      fetch("/api/posts"), fetch("/api/auth/me")
+    ]);
+    const { posts } = await postsRes.json();
+    const { user } = await meRes.json();
+    setPosts((posts || []).map((p: Post) => ({
+      ...p,
+      media: typeof p.media === "string" ? JSON.parse(p.media || "[]") : (p.media || []),
+    })));
+    setMe(user);
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  async function uploadFile(file: File): Promise<Media | null> {
+    const form = new FormData();
+    form.append("file", file);
+    const res = await fetch("/api/upload", { method: "POST", body: form });
+    if (!res.ok) return null;
+    const { url, type } = await res.json();
+    return { url, type };
+  }
+
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    setUploading(true);
+    try {
+      const uploaded = await Promise.all(files.slice(0, 5).map(uploadFile));
+      setMedia(prev => [...prev, ...uploaded.filter(Boolean) as Media[]]);
+    } finally {
+      setUploading(false);
+      e.target.value = "";
+    }
+  }
+
+  async function publish() {
+    if (!content.trim() && !media.length) return;
+    setPosting(true);
+    try {
+      const res = await fetch("/api/posts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content, media, is_news: isNews }),
+      });
+      if (res.ok) {
+        setContent(""); setMedia([]); setIsNews(false);
+        await load();
+      }
+    } finally {
+      setPosting(false);
+    }
+  }
+
+  async function toggleLike(id: number) {
+    await fetch(`/api/posts/${id}/like`, { method: "POST" });
+    setPosts(prev => prev.map(p => p.id === id ? {
+      ...p,
+      liked_by_me: p.liked_by_me ? 0 : 1,
+      like_count: p.like_count + (p.liked_by_me ? -1 : 1),
+    } : p));
+  }
+
+  async function sendComment(id: number) {
+    const text = (commentDraft[id] || "").trim();
+    if (!text) return;
+    const res = await fetch(`/api/posts/${id}/comments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: text }),
+    });
+    if (res.ok) {
+      const { comment } = await res.json();
+      setPosts(prev => prev.map(p => p.id === id ? {
+        ...p, comment_count: p.comment_count + 1, comments: [...p.comments, comment],
+      } : p));
+      setCommentDraft(prev => ({ ...prev, [id]: "" }));
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      {me && (
+        <div className="card p-4">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
+              {me.name.slice(0, 2).toUpperCase()}
+            </div>
+            <textarea
+              value={content}
+              onChange={e => setContent(e.target.value)}
+              placeholder="Quoi de neuf pour la chorale ?"
+              rows={2}
+              className="input resize-none"
+            />
+          </div>
+          {media.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {media.map(m => (
+                <div key={m.url} className="relative overflow-hidden rounded-lg border border-slate-200">
+                  {m.type.startsWith("video/")
+                    ? <video src={m.url} className="h-20 w-28 object-cover" />
+                    // eslint-disable-next-line @next/next/no-img-element
+                    : <img src={m.url} alt="" className="h-20 w-28 object-cover" />}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+            <div className="flex flex-wrap gap-1">
+              <button onClick={() => fileRef.current?.click()} className="btn-ghost !py-2 !px-3 text-slate-600" disabled={uploading}>
+                {uploading ? <Loader2 size={16} className="animate-spin" /> : <ImagePlus size={16} className="text-emerald-500" />}
+                <span className="hidden sm:inline">Photo</span>
+              </button>
+              <button onClick={() => videoRef.current?.click()} className="btn-ghost !py-2 !px-3 text-slate-600" disabled={uploading}>
+                <Video size={16} className="text-rose-500" />
+                <span className="hidden sm:inline">Vidéo</span>
+              </button>
+              <button
+                onClick={() => setIsNews(!isNews)}
+                className={`btn-ghost !py-2 !px-3 ${isNews ? "!border-brand-400 !bg-brand-50 !text-brand-700" : "text-slate-600"}`}
+              >
+                <Megaphone size={16} className={isNews ? "text-brand-600" : "text-amber-500"} />
+                <span className="hidden sm:inline">Actualité</span>
+              </button>
+            </div>
+            <button onClick={publish} className="btn-primary !py-2" disabled={posting || uploading}>
+              {posting && <Loader2 size={16} className="animate-spin" />} Publier
+            </button>
+          </div>
+          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={onPick} />
+          <input ref={videoRef} type="file" accept="video/*" multiple hidden onChange={onPick} />
+        </div>
+      )}
+
+      {posts.length === 0 && (
+        <div className="card p-10 text-center text-slate-400">
+          <Info className="mx-auto mb-3" size={32} />
+          Aucune publication pour le moment. Partagez la première actualité de la chorale !
+        </div>
+      )}
+
+      {posts.map(post => (
+        <article key={post.id} className="card p-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
+              {post.author_name.slice(0, 2).toUpperCase()}
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-semibold text-slate-800">{post.author_name}</p>
+                {post.is_news === 1 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
+                    <Megaphone size={11} /> ACTUALITÉ
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-400">{new Date(post.created_at + "Z").toLocaleString("fr-FR")}</p>
+            </div>
+          </div>
+          {post.content && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-slate-800">{post.content}</p>}
+          <MediaGrid media={post.media} />
+
+          <div className="mt-3 flex items-center gap-4 border-t border-slate-100 pt-3 text-sm">
+            <button onClick={() => toggleLike(post.id)}
+              className={`flex items-center gap-1.5 font-medium transition ${post.liked_by_me ? "text-rose-500" : "text-slate-500 hover:text-rose-500"}`}>
+              <Heart size={17} fill={post.liked_by_me ? "currentColor" : "none"} /> {post.like_count}
+            </button>
+            <span className="flex items-center gap-1.5 text-slate-500">
+              <MessageSquare size={16} /> {post.comment_count}
+            </span>
+          </div>
+
+          {post.comments.length > 0 && (
+            <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
+              {post.comments.map(c => (
+                <div key={c.id} className="text-sm">
+                  <span className="font-semibold text-slate-700">{c.author_name}</span>{" "}
+                  <span className="text-slate-600">{c.content}</span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {me && (
+            <div className="mt-3 flex gap-2">
+              <input
+                className="input !py-2"
+                placeholder="Écrire un commentaire…"
+                value={commentDraft[post.id] || ""}
+                onChange={e => setCommentDraft(prev => ({ ...prev, [post.id]: e.target.value }))}
+                onKeyDown={e => e.key === "Enter" && sendComment(post.id)}
+              />
+              <button onClick={() => sendComment(post.id)} className="btn-primary !px-3 !py-2">
+                <Send size={15} />
+              </button>
+            </div>
+          )}
+        </article>
+      ))}
+    </div>
+  );
+}

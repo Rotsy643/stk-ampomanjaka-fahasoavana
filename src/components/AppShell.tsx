@@ -1,0 +1,111 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import {
+  Home, Music, ListMusic, MessageCircle, Music4, Sunrise, LogOut, Menu, X
+} from "lucide-react";
+import { useState } from "react";
+
+const NAV = [
+  { href: "/", label: "Accueil", icon: Home },
+  { href: "/chants", label: "Chants", icon: Music },
+  { href: "/gestion", label: "Gestion", icon: ListMusic },
+  { href: "/chat", label: "Chat", icon: MessageCircle },
+  { href: "/instruments", label: "Instruments", icon: Music4 },
+  { href: "/mofonaina", label: "Mofon'aina", icon: Sunrise },
+];
+
+type User = { id: number; name: string; email: string; role: string; voice: string };
+
+function initials(name: string) {
+  return name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
+}
+
+export default function AppShell({ user, children }: { user: User; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    router.push("/login");
+    router.refresh();
+  }
+
+  const isActive = (href: string) =>
+    href === "/" ? pathname === "/" : pathname.startsWith(href);
+
+  return (
+    <div className="flex min-h-screen">
+      {/* Sidebar desktop */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white px-4 py-5 lg:flex">
+        <Link href="/" className="mb-6 flex items-center gap-3 px-2">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-brand-400 text-lg font-bold text-white">
+            STK
+          </div>
+          <div className="leading-tight">
+            <p className="text-sm font-bold text-slate-800">Ampomanjaka</p>
+            <p className="text-xs font-semibold text-brand-600">Fahasoavana</p>
+          </div>
+        </Link>
+        <nav className="flex-1 space-y-1">
+          {NAV.map(({ href, label, icon: Icon }) => (
+            <Link key={href} href={href}
+              className={`nav-item ${isActive(href) ? "nav-item-active" : ""}`}>
+              <Icon size={18} /> {label}
+            </Link>
+          ))}
+        </nav>
+        <div className="border-t border-slate-100 pt-3">
+          <div className="flex items-center gap-3 px-2 py-2">
+            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
+              {initials(user.name)}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-slate-800">{user.name}</p>
+              <p className="truncate text-xs text-slate-400">{user.voice || user.email}</p>
+            </div>
+          </div>
+          <button onClick={logout} className="nav-item w-full text-red-500 hover:bg-red-50 hover:text-red-600">
+            <LogOut size={18} /> Se déconnecter
+          </button>
+        </div>
+      </aside>
+
+      {/* Topbar mobile */}
+      <header className="fixed inset-x-0 top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:hidden">
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-brand-600 to-brand-400 text-xs font-bold text-white">
+            STK
+          </div>
+          <span className="text-sm font-bold text-slate-800">Ampomanjaka Fahasoavana</span>
+        </div>
+        <button onClick={() => setOpen(!open)} className="rounded-lg p-2 hover:bg-slate-100">
+          {open ? <X size={20} /> : <Menu size={20} />}
+        </button>
+      </header>
+      {open && (
+        <div className="fixed inset-0 z-30 lg:hidden" onClick={() => setOpen(false)}>
+          <div className="absolute inset-x-0 top-[57px] border-b border-slate-200 bg-white p-4 shadow-lg">
+            <nav className="space-y-1">
+              {NAV.map(({ href, label, icon: Icon }) => (
+                <Link key={href} href={href} onClick={() => setOpen(false)}
+                  className={`nav-item ${isActive(href) ? "nav-item-active" : ""}`}>
+                  <Icon size={18} /> {label}
+                </Link>
+              ))}
+              <button onClick={logout} className="nav-item w-full text-red-500">
+                <LogOut size={18} /> Se déconnecter
+              </button>
+            </nav>
+          </div>
+        </div>
+      )}
+
+      <main className="flex-1 px-4 pb-24 pt-20 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">
+        <div className="mx-auto max-w-3xl">{children}</div>
+      </main>
+    </div>
+  );
+}

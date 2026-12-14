@@ -1,0 +1,40 @@
+import { NextResponse } from "next/server";
+import { db } from "@/lib/db";
+import { withUser } from "@/lib/api";
+
+export async function GET() {
+  return withUser(async (user) => {
+    const rows = db.prepare(`
+      SELECT p.*, u.name as author_name,
+        (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) as like_count,
+        (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) as liked_by_me,
+        (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count
+      FROM posts p JOIN users u ON u.id = p.user_id
+      ORDER BY p.created_at DESC, p.id DESC LIMIT 100
+    `).all(user.id);
+    const comments = db.prepare(`
+      SELECT c.*, u.name as author_name FROM comments c
+      JOIN users u ON u.id = c.user_id ORDER BY c.created_at ASC
+    `).all();
+    const byPost = new Map<number, typeof comments>();
+    for (const c of comments as any[]) {
+      if (!byPost.has(c.post_id)) byPost.set(c.post_id, []);
+      byPost.get(c.post_id)!.push(c);
+    }
+    const posts = (rows as any[]).map(p => ({ ...p, comments: byPost.get(p.id) || [] }));
+    return NextResponse.json({ posts });
+  });
+}
+
+export async function POST(req: Request) {
+  return withUser(async (user) => {
+    const { content, media, is_news } = await req.json();
+    if (!content?.trim() && !(media?.length)) {
+      return NextResponse.json({ error: "Publication vide" }, { status: 400 });
+    }
+    const info = db.prepare(
+      "INSERT INTO posts (user_id, content, media, is_news) VALUES (?, ?, ?, ?)"
+    ).run(user.id, content?.trim() || "", JSON.stringify(media || []), is_news ? 1 : 0);
+    return NextResponse.json({ ok: true, id: info.lastInsertRowid });
+  });
+}
