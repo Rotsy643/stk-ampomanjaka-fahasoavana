@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import fs from "fs";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+// Références du livret Mofon'aina (oct.-déc. 2026) avec Baiboly 1865 et Bible Darby (domaine public)
+import LIVRET from "@/lib/mofonaina-2026.json";
 
 const DAYS_FR = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
 const MONTHS_FR = ["janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"];
@@ -24,6 +26,16 @@ export async function GET(req: Request) {
     const day = now.toISOString().slice(0, 10);
 
     const cached = db.prepare("SELECT * FROM verses WHERE day = ?").get(day) as any;
+    // Jour présent dans le livret : pas besoin d'IA. Une saisie manuelle reste prioritaire.
+    const entry = (LIVRET as Record<string, { reference: string; text_mg: string; text_fr: string }>)[day];
+    if (entry && cached?.source !== "manual") {
+      db.prepare(`
+        INSERT INTO verses (day, text_mg, text_fr, reference, source) VALUES (?, ?, ?, ?, 'livret')
+        ON CONFLICT(day) DO UPDATE SET text_mg = excluded.text_mg, text_fr = excluded.text_fr,
+        reference = excluded.reference, source = excluded.source
+      `).run(day, entry.text_mg, entry.text_fr, entry.reference);
+      return NextResponse.json({ verse: db.prepare("SELECT * FROM verses WHERE day = ?").get(day) });
+    }
     if (cached && !force) return NextResponse.json({ verse: cached });
 
     const apiKey = process.env.XAI_API_KEY;

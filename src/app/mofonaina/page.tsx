@@ -173,7 +173,7 @@ export default function MofonainaPage() {
               </div>
               <div className="flex items-center justify-between p-4">
                 <p className="text-xs text-slate-400">
-                  {verse.source === "ai" ? "Généré par l'IA depuis le Mofon'aina" : "Saisi manuellement"} • {verse.day}
+                  {verse.source === "livret" ? "D'après le livret Mofon'aina" : verse.source === "ai" ? "Généré par l'IA depuis le Mofon'aina" : "Saisi manuellement"} • {verse.day}
                 </p>
                 <button onClick={startEdit} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100">
                   <Pencil size={13} /> Corriger
