@@ -1,7 +1,7 @@
 import { NextResponse, NextRequest } from "next/server";
 import { jwtVerify } from "jose";
+import { getSecret } from "@/lib/secret";
 
-const secret = new TextEncoder().encode(process.env.AUTH_SECRET || "dev-secret-change-me");
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -9,7 +9,7 @@ export async function middleware(req: NextRequest) {
   let authed = false;
   if (token) {
     try {
-      await jwtVerify(token, secret);
+      await jwtVerify(token, getSecret());
       authed = true;
     } catch {}
   }

@@ -1,10 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { db } from "./db";
-
-const secret = new TextEncoder().encode(
-  process.env.AUTH_SECRET || "dev-secret-change-me"
-);
+import { getSecret } from "./secret";
 
 export type SessionUser = {
   id: number;
@@ -20,14 +17,14 @@ export async function createSessionToken(userId: number) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("30d")
-    .sign(secret);
+    .sign(getSecret());
 }
 
 export async function getSessionUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get("stk_session")?.value;
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, secret);
+    const { payload } = await jwtVerify(token, getSecret());
     const uid = payload.uid as number;
     const row = db
       .prepare("SELECT id, name, email, role, voice, avatar FROM users WHERE id = ?")

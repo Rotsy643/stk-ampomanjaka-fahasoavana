@@ -5,7 +5,12 @@ import { createSessionToken } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
-    const { name, email, password, voice } = await req.json();
+    const { name, email, password, voice, code } = await req.json();
+    const invite = process.env.INVITE_CODE;
+    // En production, pas de code configuré = inscriptions fermées
+    if (invite ? code !== invite : process.env.NODE_ENV === "production") {
+      return NextResponse.json({ error: "Code d'invitation incorrect" }, { status: 403 });
+    }
     if (!name || !email || !password) {
       return NextResponse.json({ error: "Tous les champs sont requis" }, { status: 400 });
     }

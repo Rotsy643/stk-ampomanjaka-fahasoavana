@@ -16,11 +16,13 @@ export function POST(req: Request) {
     if (buf.length > 60 * 1024 * 1024) {
       return NextResponse.json({ error: "Fichier trop volumineux (max 60 Mo)" }, { status: 413 });
     }
-    const ext = path.extname(file.name).toLowerCase().slice(0, 10) || "";
-    const kindDir = file.type.startsWith("video/") ? "videos"
-      : file.type.startsWith("audio/") ? "audios"
-      : file.type === "application/pdf" ? "pdfs"
-      : "images";
+    // Liste blanche : le dossier dépend de l'extension, pas du type annoncé par le navigateur
+    const ext = path.extname(file.name).toLowerCase();
+    const kindDir = [".jpg", ".jpeg", ".png", ".gif", ".webp"].includes(ext) ? "images"
+      : [".mp4", ".webm", ".mov"].includes(ext) ? "videos"
+      : [".mp3", ".wav", ".ogg", ".m4a"].includes(ext) ? "audios"
+      : ext === ".pdf" ? "pdfs" : null;
+    if (!kindDir) return NextResponse.json({ error: "Type de fichier non autorisé" }, { status: 415 });
     const dir = path.join(process.cwd(), "data", "uploads", kindDir);
     fs.mkdirSync(dir, { recursive: true });
     const name = `${Date.now()}-${crypto.randomBytes(6).toString("hex")}${ext}`;

@@ -28,6 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ path: s
     headers: {
       "Content-Type": MIME[ext] || "application/octet-stream",
       "Cache-Control": "private, max-age=86400",
+      "X-Content-Type-Options": "nosniff",
     },
   });
 }

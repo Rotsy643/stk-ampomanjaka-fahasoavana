@@ -8,6 +8,7 @@ export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
   const [voice, setVoice] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -20,7 +21,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const url = mode === "login" ? "/api/auth/login" : "/api/auth/register";
-      const body = mode === "login" ? { email, password } : { name, email, password, voice };
+      const body = mode === "login" ? { email, password } : { name, email, password, voice, code };
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -80,7 +81,7 @@ export default function LoginPage() {
                     placeholder="Ex: Rakoto Jean" required />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">Pupitre / Voix (optionnel)</label>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Pupitre / Voix</label>
                   <select required className="input" value={voice} onChange={e => setVoice(e.target.value)}>
                     <option value="">— Choisir —</option>
                     <option>Soprano</option>
@@ -88,6 +89,11 @@ export default function LoginPage() {
                     <option>Ténor</option>
                     <option>Basse</option>
                   </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">Code d&apos;invitation</label>
+                  <input className="input" value={code} onChange={e => setCode(e.target.value)}
+                    placeholder="Demandez-le au responsable de la chorale" />
                 </div>
               </>
             )}
