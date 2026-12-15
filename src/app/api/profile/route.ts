@@ -11,10 +11,10 @@ export async function PATCH(req: Request) {
     if (!clean || !VOICES.includes(voice)) {
       return NextResponse.json({ error: "Nom et voix requis" }, { status: 400 });
     }
-    if (avatar && !/^\/api\/files\/images\/[\w-]+\.(jpe?g|png|webp)$/i.test(avatar)) {
+    if (avatar && !/^(\/api\/files\/images\/[\w-]+|https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\/[\w./-]+)\.(jpe?g|png|webp)$/i.test(avatar)) {
       return NextResponse.json({ error: "Photo invalide (JPG, PNG ou WebP)" }, { status: 400 });
     }
-    db.prepare("UPDATE users SET name = ?, voice = ?, avatar = ? WHERE id = ?").run(clean, voice, avatar || "", user.id);
+    await db.prepare("UPDATE users SET name = ?, voice = ?, avatar = ? WHERE id = ?").run(clean, voice, avatar || "", user.id);
     return NextResponse.json({ ok: true });
   });
 }

@@ -1,4 +1,5 @@
 "use client";
+import { sendFile } from "@/lib/upload-client";
 import Avatar from "@/components/Avatar";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -66,12 +67,7 @@ export default function AccueilPage() {
   useEffect(() => { load(); }, [load]);
 
   async function uploadFile(file: File): Promise<Media | null> {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/upload", { method: "POST", body: form });
-    if (!res.ok) return null;
-    const { url, type } = await res.json();
-    return { url, type };
+    return sendFile(file);
   }
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {

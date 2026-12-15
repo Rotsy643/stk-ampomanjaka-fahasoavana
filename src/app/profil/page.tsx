@@ -1,4 +1,5 @@
 "use client";
+import { sendFile } from "@/lib/upload-client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
@@ -20,13 +21,10 @@ export default function ProfilPage() {
     if (!file) return;
     if (file.size > 5 * 1024 * 1024) return setMessage("Photo trop lourde (5 Mo maximum)");
     setBusy(true);
-    const body = new FormData();
-    body.append("file", file);
-    const res = await fetch("/api/upload", { method: "POST", body });
-    const data = await res.json();
+    const sent = await sendFile(file);
     setBusy(false);
-    if (!res.ok) return setMessage(data.error || "Envoi impossible");
-    setForm(f => f && { ...f, avatar: data.url });
+    if (!sent) return setMessage("Envoi impossible (JPG, PNG ou WebP, 5 Mo maximum)");
+    setForm(f => f && { ...f, avatar: sent.url });
     setMessage("Appuie sur Enregistrer pour garder la photo");
   }
 

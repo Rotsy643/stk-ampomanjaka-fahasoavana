@@ -25,16 +25,16 @@ export async function GET(req: Request) {
     const now = today();
     const day = now.toISOString().slice(0, 10);
 
-    const cached = db.prepare("SELECT * FROM verses WHERE day = ?").get(day) as any;
+    const cached = await db.prepare("SELECT * FROM verses WHERE day = ?").get(day) as any;
     // Jour présent dans le livret : pas besoin d'IA. Une saisie manuelle reste prioritaire.
     const entry = (LIVRET as Record<string, { reference: string; text_mg: string; text_fr: string }>)[day];
     if (entry && cached?.source !== "manual") {
-      db.prepare(`
+      await db.prepare(`
         INSERT INTO verses (day, text_mg, text_fr, reference, source) VALUES (?, ?, ?, ?, 'livret')
         ON CONFLICT(day) DO UPDATE SET text_mg = excluded.text_mg, text_fr = excluded.text_fr,
         reference = excluded.reference, source = excluded.source
       `).run(day, entry.text_mg, entry.text_fr, entry.reference);
-      return NextResponse.json({ verse: db.prepare("SELECT * FROM verses WHERE day = ?").get(day) });
+      return NextResponse.json({ verse: await db.prepare("SELECT * FROM verses WHERE day = ?").get(day) });
     }
     if (cached && !force) return NextResponse.json({ verse: cached });
 
@@ -90,12 +90,12 @@ Réponds UNIQUEMENT avec un JSON valide, sans texte autour, au format exact :
       if (!match) throw new Error("Réponse IA illisible");
       const parsed = JSON.parse(match[0]);
       if (!parsed.text_mg && !parsed.reference) throw new Error("Verset introuvable pour cette date");
-      db.prepare(`
+      await db.prepare(`
         INSERT INTO verses (day, text_mg, text_fr, reference, source) VALUES (?, ?, ?, ?, 'ai')
         ON CONFLICT(day) DO UPDATE SET text_mg = excluded.text_mg, text_fr = excluded.text_fr,
         reference = excluded.reference, source = excluded.source
       `).run(day, parsed.text_mg || "", parsed.text_fr || "", parsed.reference || "");
-      const verse = db.prepare("SELECT * FROM verses WHERE day = ?").get(day);
+      const verse = await db.prepare("SELECT * FROM verses WHERE day = ?").get(day);
       return NextResponse.json({ verse });
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : "Erreur IA";
@@ -109,12 +109,12 @@ export async function POST(req: Request) {
     if (user.role !== "admin") return NextResponse.json({ error: "Réservé aux admins" }, { status: 403 });
     const { text_mg, text_fr, reference } = await req.json();
     const day = today().toISOString().slice(0, 10);
-    db.prepare(`
+    await db.prepare(`
       INSERT INTO verses (day, text_mg, text_fr, reference, source) VALUES (?, ?, ?, ?, 'manual')
       ON CONFLICT(day) DO UPDATE SET text_mg = excluded.text_mg, text_fr = excluded.text_fr,
       reference = excluded.reference, source = excluded.source
     `).run(day, text_mg || "", text_fr || "", reference || "");
-    const verse = db.prepare("SELECT * FROM verses WHERE day = ?").get(day);
+    const verse = await db.prepare("SELECT * FROM verses WHERE day = ?").get(day);
     return NextResponse.json({ verse });
   });
 }

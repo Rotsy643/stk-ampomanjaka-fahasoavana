@@ -1,19 +1,19 @@
-import Database from "better-sqlite3";
-import path from "path";
+import { createClient, type InValue } from "@libsql/client";
 import fs from "fs";
+import path from "path";
 
-const DATA_DIR = path.join(process.cwd(), "data");
-if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+// Ordinateur local : fichier data/stk.db. En ligne : base Turso (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN).
+const remote = process.env.TURSO_DATABASE_URL;
+if (!remote && process.env.VERCEL) throw new Error("TURSO_DATABASE_URL manquant");
+if (!remote) fs.mkdirSync(path.join(process.cwd(), "data"), { recursive: true });
 
-const globalForDb = globalThis as unknown as { __stkDb?: Database.Database };
+const client = createClient({
+  url: remote || "file:data/stk.db",
+  authToken: process.env.TURSO_AUTH_TOKEN,
+});
 
-function getDb(): Database.Database {
-  if (globalForDb.__stkDb) return globalForDb.__stkDb;
-  const db = new Database(path.join(DATA_DIR, "stk.db"));
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS users (
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
       email TEXT NOT NULL UNIQUE,
@@ -21,54 +21,47 @@ function getDb(): Database.Database {
       role TEXT NOT NULL DEFAULT 'member',
       voice TEXT DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS posts (
+    )`,
+  `CREATE TABLE IF NOT EXISTS posts (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id),
       content TEXT NOT NULL DEFAULT '',
       media TEXT NOT NULL DEFAULT '[]',
       is_news INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS post_likes (
+    )`,
+  `CREATE TABLE IF NOT EXISTS post_likes (
       post_id INTEGER NOT NULL REFERENCES posts(id),
       user_id INTEGER NOT NULL REFERENCES users(id),
       PRIMARY KEY (post_id, user_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS comments (
+    )`,
+  `CREATE TABLE IF NOT EXISTS comments (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       post_id INTEGER NOT NULL REFERENCES posts(id),
       user_id INTEGER NOT NULL REFERENCES users(id),
       content TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS conversations (
+    )`,
+  `CREATE TABLE IF NOT EXISTS conversations (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       is_group INTEGER NOT NULL DEFAULT 0,
       name TEXT DEFAULT '',
       created_by INTEGER REFERENCES users(id),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS conversation_members (
+    )`,
+  `CREATE TABLE IF NOT EXISTS conversation_members (
       conversation_id INTEGER NOT NULL REFERENCES conversations(id),
       user_id INTEGER NOT NULL REFERENCES users(id),
       PRIMARY KEY (conversation_id, user_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS messages (
+    )`,
+  `CREATE TABLE IF NOT EXISTS messages (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       conversation_id INTEGER NOT NULL REFERENCES conversations(id),
       user_id INTEGER NOT NULL REFERENCES users(id),
       content TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS songs (
+    )`,
+  `CREATE TABLE IF NOT EXISTS songs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       title TEXT NOT NULL,
       category TEXT NOT NULL DEFAULT 'Divers',
@@ -78,9 +71,8 @@ function getDb(): Database.Database {
       playback_path TEXT DEFAULT '',
       created_by INTEGER REFERENCES users(id),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS schedule (
+    )`,
+  `CREATE TABLE IF NOT EXISTS schedule (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       song_id INTEGER NOT NULL REFERENCES songs(id) ON DELETE CASCADE,
       event_date TEXT NOT NULL,
@@ -88,9 +80,8 @@ function getDb(): Database.Database {
       note TEXT DEFAULT '',
       created_by INTEGER REFERENCES users(id),
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS verses (
+    )`,
+  `CREATE TABLE IF NOT EXISTS verses (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       day TEXT NOT NULL UNIQUE,
       text_mg TEXT NOT NULL DEFAULT '',
@@ -98,17 +89,43 @@ function getDb(): Database.Database {
       reference TEXT DEFAULT '',
       source TEXT NOT NULL DEFAULT 'ai',
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-  `);
-  const cols = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
-  if (!cols.some(c => c.name === "avatar")) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
-  const commentCols = db.prepare("PRAGMA table_info(comments)").all() as { name: string }[];
-  if (!commentCols.some(c => c.name === "parent_id")) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
-  db.exec(`CREATE TABLE IF NOT EXISTS conversation_reads (
+    )`
+];
+
+async function init() {
+  await client.batch(SCHEMA, "write");
+  const users = await client.execute("PRAGMA table_info(users)");
+  if (!users.rows.some(r => r.name === "avatar")) await client.execute("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
+  const comments = await client.execute("PRAGMA table_info(comments)");
+  if (!comments.rows.some(r => r.name === "parent_id")) await client.execute("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
+  await client.execute(`CREATE TABLE IF NOT EXISTS conversation_reads (
     conversation_id INTEGER NOT NULL, user_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL,
     PRIMARY KEY (conversation_id, user_id))`);
-  globalForDb.__stkDb = db;
-  return db;
 }
 
-export const db = getDb();
+const g = globalThis as unknown as { __stkReady?: Promise<void> };
+function ready() {
+  if (!g.__stkReady) g.__stkReady = init().catch(e => { g.__stkReady = undefined; throw e; });
+  return g.__stkReady;
+}
+
+type Row = Record<string, unknown>;
+
+class Statement {
+  constructor(private sql: string) {}
+  private async execute(args: unknown[]) {
+    await ready();
+    return client.execute({ sql: this.sql, args: args.map(a => (a === undefined ? null : a)) as InValue[] });
+  }
+  private toObjects(r: Awaited<ReturnType<Statement["execute"]>>): Row[] {
+    return r.rows.map(row => Object.fromEntries(r.columns.map((c, i) => [c, row[i]])));
+  }
+  async get(...args: unknown[]): Promise<Row | undefined> { return this.toObjects(await this.execute(args))[0]; }
+  async all(...args: unknown[]): Promise<Row[]> { return this.toObjects(await this.execute(args)); }
+  async run(...args: unknown[]) {
+    const r = await this.execute(args);
+    return { changes: r.rowsAffected, lastInsertRowid: Number(r.lastInsertRowid ?? 0) };
+  }
+}
+
+export const db = { prepare: (sql: string) => new Statement(sql) };

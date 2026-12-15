@@ -4,7 +4,7 @@ import { withUser } from "@/lib/api";
 
 export async function GET() {
   return withUser(async (user) => {
-    const rows = db.prepare(`
+    const rows = await db.prepare(`
       SELECT p.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice,
         (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) as like_count,
         (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) as liked_by_me,
@@ -12,7 +12,7 @@ export async function GET() {
       FROM posts p JOIN users u ON u.id = p.user_id
       ORDER BY p.created_at DESC, p.id DESC LIMIT 100
     `).all(user.id);
-    const comments = db.prepare(`
+    const comments = await db.prepare(`
       SELECT c.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice FROM comments c
       JOIN users u ON u.id = c.user_id ORDER BY c.created_at ASC
     `).all();
@@ -32,7 +32,7 @@ export async function POST(req: Request) {
     if (!content?.trim() && !(media?.length)) {
       return NextResponse.json({ error: "Publication vide" }, { status: 400 });
     }
-    const info = db.prepare(
+    const info = await db.prepare(
       "INSERT INTO posts (user_id, content, media, is_news) VALUES (?, ?, ?, ?)"
     ).run(user.id, content?.trim() || "", JSON.stringify(media || []), is_news ? 1 : 0);
     return NextResponse.json({ ok: true, id: info.lastInsertRowid });

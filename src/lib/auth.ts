@@ -26,7 +26,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   try {
     const { payload } = await jwtVerify(token, getSecret());
     const uid = payload.uid as number;
-    const row = db
+    const row = await db
       .prepare("SELECT id, name, email, role, voice, avatar FROM users WHERE id = ?")
       .get(uid) as SessionUser | undefined;
     return row ?? null;

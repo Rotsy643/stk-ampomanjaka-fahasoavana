@@ -1,4 +1,5 @@
 "use client";
+import { sendFile } from "@/lib/upload-client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Search, FileMusic, PlayCircle, Loader2, X, Trash2, AudioLines } from "lucide-react";
@@ -44,12 +45,8 @@ export default function ChantsPage() {
   }, [load, q]);
 
   async function uploadToApi(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    const res = await fetch("/api/upload", { method: "POST", body: form });
-    if (!res.ok) return null;
-    const { url } = await res.json();
-    return url;
+    const sent = await sendFile(file);
+    return sent ? sent.url : null;
   }
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>, target: "solfa" | "playback") {

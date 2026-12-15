@@ -4,7 +4,7 @@ import { withUser } from "@/lib/api";
 
 export async function GET() {
   return withUser(async () => {
-    const users = db.prepare("SELECT id, name, email, role, voice, avatar FROM users ORDER BY name COLLATE NOCASE").all();
+    const users = await db.prepare("SELECT id, name, email, role, voice, avatar FROM users ORDER BY name COLLATE NOCASE").all();
     return NextResponse.json({ users });
   });
 }

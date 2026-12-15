@@ -9,7 +9,7 @@ export async function POST(req: Request) {
     if (!email || !password) {
       return NextResponse.json({ error: "Email et mot de passe requis" }, { status: 400 });
     }
-    const user = db.prepare("SELECT * FROM users WHERE email = ?").get(email.toLowerCase()) as
+    const user = await db.prepare("SELECT * FROM users WHERE email = ?").get(email.toLowerCase()) as
       | { id: number; password_hash: string }
       | undefined;
     if (!user || !(await bcrypt.compare(password, user.password_hash))) {
