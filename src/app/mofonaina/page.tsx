@@ -91,12 +91,12 @@ export default function MofonainaPage() {
             <div>
               <p className="font-semibold">IA non configurée</p>
               <p className="mt-1 text-sm text-slate-600">
-                Pour que le verset du jour soit généré automatiquement depuis le Mofon&apos;aina 2027 :
+                Pour que le verset du jour soit généré automatiquement depuis le Mofon&apos;aina :
               </p>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-600">
                 <li>Obtenez une clé API Grok sur <span className="font-semibold">console.x.ai</span></li>
                 <li>Mettez <code className="rounded bg-slate-100 px-1">XAI_API_KEY=votre-clé</code> dans le fichier <code className="rounded bg-slate-100 px-1">.env</code></li>
-                <li>Placez la photo du Mofon&apos;aina 2027 dans <code className="rounded bg-slate-100 px-1">data/mofonaina/mofonaina.jpg</code></li>
+                <li>Placez la photo du Mofon&apos;aina dans <code className="rounded bg-slate-100 px-1">data/mofonaina/mofonaina.jpg</code></li>
                 <li>Redémarrez le serveur</li>
               </ol>
               <button onClick={startEdit} className="btn-ghost mt-4 !py-2">
@@ -114,7 +114,7 @@ export default function MofonainaPage() {
             <div>
               <p className="font-semibold">Photo du Mofon&apos;aina manquante</p>
               <p className="mt-1 text-sm text-slate-600">
-                Placez la photo du Mofon&apos;aina 2027 dans{" "}
+                Placez la photo du Mofon&apos;aina dans{" "}
                 <code className="rounded bg-slate-100 px-1">data/mofonaina/mofonaina.jpg</code>{" "}
                 (ou changez <code className="rounded bg-slate-100 px-1">MOFONAINA_IMAGE</code> dans le fichier <code className="rounded bg-slate-100 px-1">.env</code>),
                 puis réessayez.
@@ -173,7 +173,7 @@ export default function MofonainaPage() {
               </div>
               <div className="flex items-center justify-between p-4">
                 <p className="text-xs text-slate-400">
-                  {verse.source === "ai" ? "Généré par l'IA depuis le Mofon'aina 2027" : "Saisi manuellement"} • {verse.day}
+                  {verse.source === "ai" ? "Généré par l'IA depuis le Mofon'aina" : "Saisi manuellement"} • {verse.day}
                 </p>
                 <button onClick={startEdit} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-100">
                   <Pencil size={13} /> Corriger
