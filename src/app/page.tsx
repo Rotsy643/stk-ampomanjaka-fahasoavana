@@ -1,4 +1,5 @@
 "use client";
+import Lightbox from "@/components/Lightbox";
 import { sendFile } from "@/lib/upload-client";
 import Avatar from "@/components/Avatar";
 
@@ -16,6 +17,7 @@ type Post = {
 type Me = { id: number; name: string; role: string };
 
 function MediaGrid({ media }: { media: Media[] }) {
+  const [open, setOpen] = useState<number | null>(null);
   if (!media.length) return null;
   const images = media.filter(m => m.type.startsWith("image/"));
   const videos = media.filter(m => m.type.startsWith("video/"));
@@ -26,12 +28,15 @@ function MediaGrid({ media }: { media: Media[] }) {
       ))}
       {images.length > 0 && (
         <div className={`grid gap-2 ${images.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
-          {images.map(m => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img key={m.url} src={m.url} alt="" className="w-full rounded-xl object-cover max-h-96" />
+          {images.map((m, idx) => (
+            <button key={m.url} type="button" onClick={() => setOpen(idx)} aria-label="Agrandir la photo" className="block">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={m.url} alt="" className="w-full cursor-zoom-in rounded-xl object-cover max-h-96" />
+            </button>
           ))}
         </div>
       )}
+      {open !== null && <Lightbox images={images.map(m => m.url)} start={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

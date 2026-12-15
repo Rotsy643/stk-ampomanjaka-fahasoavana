@@ -1,4 +1,5 @@
 "use client";
+import Lightbox from "@/components/Lightbox";
 import { sendFile } from "@/lib/upload-client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -24,6 +25,7 @@ export default function ChantsPage() {
   const [newCategory, setNewCategory] = useState("Divers");
   const [tonality, setTonality] = useState("");
   const [lyrics, setLyrics] = useState("");
+  const [zoom, setZoom] = useState(false);
   const [solfaPath, setSolfaPath] = useState("");
   const [playbackPath, setPlaybackPath] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -191,8 +193,13 @@ export default function ChantsPage() {
                   <a href={viewing.solfa_path} target="_blank" className="text-brand-600 underline">Ouvrir la solfa (PDF)</a>
                 </object>
               ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={viewing.solfa_path} alt={`Solfa ${viewing.title}`} className="mb-4 w-full rounded-xl border border-slate-200" />
+                <>
+<button type="button" onClick={() => setZoom(true)} aria-label="Agrandir la solfa" className="mb-4 block w-full">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={viewing.solfa_path} alt={`Solfa ${viewing.title}`} className="w-full cursor-zoom-in rounded-xl border border-slate-200" />
+                </button>
+                {zoom && <Lightbox images={[viewing.solfa_path]} start={0} onClose={() => setZoom(false)} />}
+                </>
               )
             )}
 
