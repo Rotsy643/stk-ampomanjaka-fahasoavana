@@ -102,6 +102,8 @@ function getDb(): Database.Database {
   `);
   const cols = db.prepare("PRAGMA table_info(users)").all() as { name: string }[];
   if (!cols.some(c => c.name === "avatar")) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
+  const commentCols = db.prepare("PRAGMA table_info(comments)").all() as { name: string }[];
+  if (!commentCols.some(c => c.name === "parent_id")) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
   globalForDb.__stkDb = db;
   return db;
 }

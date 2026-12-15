@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Video, Megaphone, Heart, MessageSquare, Send, Loader2, Info } from "lucide-react";
 
 type Media = { url: string; type: string };
-type Comment = { id: number; content: string; author_name: string; author_avatar: string; created_at: string; user_id: number };
+type Comment = { id: number; parent_id: number | null; content: string; author_name: string; author_avatar: string; created_at: string; user_id: number };
 type Post = {
   id: number; content: string; media: Media[]; is_news: number; created_at: string;
   author_name: string; author_avatar: string; author_voice: string; user_id: number;
@@ -43,6 +43,7 @@ export default function AccueilPage() {
   const [media, setMedia] = useState<Media[]>([]);
   const [uploading, setUploading] = useState(false);
   const [posting, setPosting] = useState(false);
+  const [replyTo, setReplyTo] = useState<Record<number, Comment | null>>({});
   const [commentDraft, setCommentDraft] = useState<Record<number, string>>({});
   const [loaded, setLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -119,13 +120,14 @@ export default function AccueilPage() {
     const res = await fetch(`/api/posts/${id}/comments`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: text }),
+      body: JSON.stringify({ content: text, parent_id: replyTo[id]?.id }),
     });
     if (res.ok) {
       const { comment } = await res.json();
       setPosts(prev => prev.map(p => p.id === id ? {
         ...p, comment_count: p.comment_count + 1, comments: [...p.comments, comment],
       } : p));
+      setReplyTo(prev => ({ ...prev, [id]: null }));
       setCommentDraft(prev => ({ ...prev, [id]: "" }));
     }
   }
@@ -135,9 +137,7 @@ export default function AccueilPage() {
       {me && (
         <div className="card p-4">
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
-              {me.name.slice(0, 2).toUpperCase()}
-            </div>
+            <Avatar name={me.name} src={(me as { avatar?: string }).avatar} />
             <textarea
               value={content}
               onChange={e => setContent(e.target.value)}
@@ -230,19 +230,39 @@ export default function AccueilPage() {
 
           {post.comments.length > 0 && (
             <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
-              {post.comments.map(c => (
-                <div key={c.id} className="text-sm">
+              {post.comments.filter(c => !c.parent_id)
+                .flatMap(root => [root, ...post.comments.filter(r => r.parent_id === root.id)])
+                .map(c => (
+                <div key={c.id} className={`${c.parent_id ? "ml-8 border-l-2 border-brand-400 pl-3 " : ""}text-sm`}>
                   <span className="mr-1 inline-block align-middle"><Avatar name={c.author_name} src={c.author_avatar} size={22} /></span>
                   <span className="font-semibold text-slate-700">{c.author_name}</span>{" "}
                   <span className="text-slate-600">{c.content}</span>
+                  {me && (
+                    <button type="button" className="mt-1 block text-xs font-semibold text-brand-600"
+                      onClick={() => {
+                        setReplyTo(prev => ({ ...prev, [post.id]: c }));
+                        document.getElementById(`comment-${post.id}`)?.focus();
+                      }}>
+                      Répondre
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
           )}
 
           {me && (
+            <>
+            {replyTo[post.id] && (
+              <p className="mt-3 text-xs text-slate-500">
+                Réponse à <strong>{replyTo[post.id]!.author_name}</strong>
+                <button type="button" className="ml-2 font-semibold text-brand-600"
+                  onClick={() => setReplyTo(prev => ({ ...prev, [post.id]: null }))}>Annuler</button>
+              </p>
+            )}
             <div className="mt-3 flex gap-2">
               <input
+                id={`comment-${post.id}`}
                 className="input !py-2"
                 placeholder="Écrire un commentaire…"
                 value={commentDraft[post.id] || ""}
@@ -253,6 +273,7 @@ export default function AccueilPage() {
                 <Send size={15} />
               </button>
             </div>
+            </>
           )}
         </article>
       ))}
