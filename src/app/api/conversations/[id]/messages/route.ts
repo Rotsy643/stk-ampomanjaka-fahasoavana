@@ -20,10 +20,17 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
     }
     const messages = db.prepare(`
-      SELECT m.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice FROM messages m
+      SELECT * FROM (SELECT m.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice FROM messages m
       JOIN users u ON u.id = m.user_id
-      WHERE m.conversation_id = ? ORDER BY m.created_at ASC, m.id ASC LIMIT 500
+      WHERE m.conversation_id = ? ORDER BY m.id DESC LIMIT 500) ORDER BY id ASC
     `).all(convId);
+    const last = messages[messages.length - 1] as { id: number } | undefined;
+    if (last) {
+      db.prepare(`
+        INSERT INTO conversation_reads (conversation_id, user_id, last_read_id) VALUES (?, ?, ?)
+        ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)
+      `).run(convId, user.id, last.id);
+    }
     return NextResponse.json({ messages });
   });
 }

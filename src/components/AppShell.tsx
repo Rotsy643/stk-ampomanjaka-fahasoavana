@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Home, Music, ListMusic, MessageCircle, Music4, Sunrise, LogOut, Menu, X, SunMoon
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 const NAV = [
   { href: "/", label: "Accueil", icon: Home },
@@ -38,6 +38,20 @@ export default function AppShell({ user, children }: { user: User; children: Rea
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    const load = () => fetch("/api/conversations")
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => d && setUnread(d.conversations.reduce((n: number, c: { unread: number }) => n + c.unread, 0)))
+      .catch(() => {});
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, []);
+  const badge = (href: string) => href === "/chat" && unread > 0 && (
+    <span aria-label={`${unread} messages non lus`} className="ml-auto rounded-full bg-red-500 px-1.5 text-[11px] font-bold text-white">{unread > 99 ? "99+" : unread}</span>
+  );
+
   return (
     <div className="flex min-h-screen">
       {/* Sidebar desktop */}
@@ -55,7 +69,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
           {NAV.map(({ href, label, icon: Icon }) => (
             <Link key={href} href={href}
               className={`nav-item ${isActive(href) ? "nav-item-active" : ""}`}>
-              <Icon size={18} /> {label}
+              <Icon size={18} /> {label}{badge(href)}
             </Link>
           ))}
         </nav>
@@ -111,7 +125,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
         {NAV.filter(n => !["/gestion", "/instruments"].includes(n.href)).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} onClick={() => setOpen(false)}
             className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium ${isActive(href) ? "text-brand-600" : "text-slate-500"}`}>
-            <Icon size={20} /> {label}
+            <span className="relative"><Icon size={20} /><span className="absolute -top-1 left-3">{badge(href)}</span></span> {label}
           </Link>
         ))}
         <button onClick={() => setOpen(!open)} aria-expanded={open}

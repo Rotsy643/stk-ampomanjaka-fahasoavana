@@ -104,6 +104,9 @@ function getDb(): Database.Database {
   if (!cols.some(c => c.name === "avatar")) db.exec("ALTER TABLE users ADD COLUMN avatar TEXT NOT NULL DEFAULT ''");
   const commentCols = db.prepare("PRAGMA table_info(comments)").all() as { name: string }[];
   if (!commentCols.some(c => c.name === "parent_id")) db.exec("ALTER TABLE comments ADD COLUMN parent_id INTEGER");
+  db.exec(`CREATE TABLE IF NOT EXISTS conversation_reads (
+    conversation_id INTEGER NOT NULL, user_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL,
+    PRIMARY KEY (conversation_id, user_id))`);
   globalForDb.__stkDb = db;
   return db;
 }

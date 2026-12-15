@@ -7,7 +7,7 @@ import { ArrowLeft, Plus, Send, Users, User, X, Check } from "lucide-react";
 type Member = { id: number; name: string };
 type Conversation = {
   id: number; is_group: number; name: string;
-  last_message: string | null; last_at: string | null; members: Member[];
+  last_message: string | null; last_at: string | null; unread: number; members: Member[];
 };
 type Message = { id: number; content: string; user_id: number; author_name: string; author_avatar: string; created_at: string };
 
@@ -39,7 +39,7 @@ export default function ChatPage() {
   }, [loadConversations]);
 
   const loadMessages = useCallback(async () => {
-    if (!active) return;
+    if (!active || document.hidden) return;
     const res = await fetch(`/api/conversations/${active.id}/messages`);
     if (!res.ok) return;
     const { messages } = await res.json();
@@ -132,8 +132,11 @@ export default function ChatPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-800">{convTitle(c)}</p>
-                <p className="truncate text-xs text-slate-400">{c.last_message || "Nouvelle conversation"}</p>
+                <p className={`truncate text-xs ${c.unread && active?.id !== c.id ? "font-bold text-brand-600" : "text-slate-400"}`}>{c.last_message || "Nouvelle conversation"}</p>
               </div>
+              {c.unread > 0 && active?.id !== c.id && (
+                <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">{c.unread}</span>
+              )}
             </button>
           ))}
         </div>
@@ -167,7 +170,7 @@ export default function ChatPage() {
                 return (
                   <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-gradient-to-r from-brand-600 to-brand-500 text-white" : "rounded-bl-md bg-white text-slate-800"}`}>
-                      {!mine && active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600"><span className="mr-1 inline-block align-middle"><Avatar name={m.author_name} src={m.author_avatar} size={20} /></span>{m.author_name}</p>}
+                      {!mine && !!active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600"><span className="mr-1 inline-block align-middle"><Avatar name={m.author_name} src={m.author_avatar} size={20} /></span>{m.author_name}</p>}
                       <p className="whitespace-pre-wrap">{m.content}</p>
                       <p className={`mt-1 text-right text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
                         {new Date(m.created_at + "Z").toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}

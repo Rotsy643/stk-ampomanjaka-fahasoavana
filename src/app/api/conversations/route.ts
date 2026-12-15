@@ -7,12 +7,15 @@ export async function GET() {
     const rows = db.prepare(`
       SELECT c.*, 
         (SELECT content FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) as last_message,
-        (SELECT created_at FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) as last_at
+        (SELECT created_at FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) as last_at,
+        (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.user_id != ?
+          AND m.id > COALESCE((SELECT last_read_id FROM conversation_reads r
+            WHERE r.conversation_id = c.id AND r.user_id = ?), 0)) as unread
       FROM conversations c
       LEFT JOIN conversation_members cm ON cm.conversation_id = c.id AND cm.user_id = ?
       WHERE c.is_group = 1 OR cm.user_id IS NOT NULL
       ORDER BY COALESCE(last_at, c.created_at) DESC
-    `).all(user.id) as any[];
+    `).all(user.id, user.id, user.id) as any[];
     const memberStmt = db.prepare(`
       SELECT u.id, u.name FROM conversation_members cm2
       JOIN users u ON u.id = cm2.user_id WHERE cm2.conversation_id = ?
