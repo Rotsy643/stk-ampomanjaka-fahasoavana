@@ -8,7 +8,7 @@ type AudioCtx = InstanceType<typeof window.AudioContext>;
 const NOTE_FREQUENCIES: Record<string, number> = {
   Do: 261.63, "Do#": 277.18, Ré: 293.66, "Ré#": 311.13, Mi: 329.63,
   Fa: 349.23, "Fa#": 369.99, Sol: 392.00, "Sol#": 415.30,
-  La: 440.00, "La#": 466.16, Si: 493.88,
+  La: 440.00, "La#": 466.16, Si: 493.88, "Do'": 523.25,
 };
 
 const PIANO_KEYS = [
@@ -17,7 +17,7 @@ const PIANO_KEYS = [
   { note: "Mi", label: "E", type: "white" }, { note: "Fa", label: "F", type: "white" },
   { note: "Fa#", label: "F#", type: "black" }, { note: "Sol", label: "G", type: "white" },
   { note: "Sol#", label: "G#", type: "black" }, { note: "La", label: "A", type: "white" },
-  { note: "La#", label: "A#", type: "black" }, { note: "Si", label: "B", type: "white" },
+  { note: "La#", label: "A#", type: "black" }, { note: "Si", label: "B", type: "white" }, { note: "Do'", label: "C'", type: "white" },
 ];
 
 function useAudioEngine() {
@@ -176,7 +176,7 @@ export default function InstrumentsPage() {
 
       {tab === "piano" && (
         <div className="card overflow-hidden p-4">
-          <p className="mb-4 text-sm text-slate-500">Un octave de piano — touchez les touches ou utilisez les touches A–K de votre clavier.</p>
+          <p className="mb-4 text-sm text-slate-500">Une octave de piano, de Do à Do' : touchez les touches.</p>
           <div className="relative mx-auto flex h-52 w-full max-w-lg select-none">
             {PIANO_KEYS.filter(k => k.type === "white").map(k => (
               <button key={k.note}

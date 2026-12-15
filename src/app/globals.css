@@ -52,3 +52,5 @@ body {
 .skeleton { @apply animate-pulse rounded-lg bg-slate-200 dark:bg-slate-600; }
 :focus-visible { outline: 2px solid #3f80e6; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.dark .keep-light span { color: #64748b; }
+.dark .bg-slate-200\/60 { background-color: #2a303a; }
