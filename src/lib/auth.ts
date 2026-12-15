@@ -12,6 +12,7 @@ export type SessionUser = {
   email: string;
   role: string;
   voice: string;
+  avatar: string;
 };
 
 export async function createSessionToken(userId: number) {
@@ -29,7 +30,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const { payload } = await jwtVerify(token, secret);
     const uid = payload.uid as number;
     const row = db
-      .prepare("SELECT id, name, email, role, voice FROM users WHERE id = ?")
+      .prepare("SELECT id, name, email, role, voice, avatar FROM users WHERE id = ?")
       .get(uid) as SessionUser | undefined;
     return row ?? null;
   } catch {

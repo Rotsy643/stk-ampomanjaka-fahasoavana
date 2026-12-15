@@ -1,4 +1,5 @@
 "use client";
+import Avatar from "@/components/Avatar";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -16,11 +17,7 @@ const NAV = [
   { href: "/mofonaina", label: "Mofon'aina", icon: Sunrise },
 ];
 
-type User = { id: number; name: string; email: string; role: string; voice: string };
-
-function initials(name: string) {
-  return name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
-}
+type User = { id: number; name: string; email: string; role: string; voice: string; avatar: string };
 
 function toggleTheme() {
   const dark = document.documentElement.classList.toggle("dark");
@@ -63,15 +60,13 @@ export default function AppShell({ user, children }: { user: User; children: Rea
           ))}
         </nav>
         <div className="border-t border-slate-100 pt-3">
-          <div className="flex items-center gap-3 px-2 py-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-xs font-bold text-brand-700">
-              {initials(user.name)}
-            </div>
+          <Link href="/profil" className="flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-slate-100">
+            <Avatar name={user.name} src={user.avatar} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-800">{user.name}</p>
               <p className="truncate text-xs text-slate-400">{user.voice || user.email}</p>
             </div>
-          </div>
+          </Link>
           <button onClick={toggleTheme} className="nav-item w-full">
             <SunMoon size={18} /> Clair / sombre
           </button>
@@ -102,6 +97,9 @@ export default function AppShell({ user, children }: { user: User; children: Rea
                 <Icon size={18} /> {label}
               </Link>
             ))}
+            <Link href="/profil" onClick={() => setOpen(false)} className="nav-item">
+              <Avatar name={user.name} src={user.avatar} size={22} /> Mon profil
+            </Link>
             <button onClick={logout} className="nav-item w-full text-red-500">
               <LogOut size={18} /> Se déconnecter
             </button>

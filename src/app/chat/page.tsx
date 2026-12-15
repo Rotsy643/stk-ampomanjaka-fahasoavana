@@ -1,4 +1,5 @@
 "use client";
+import Avatar from "@/components/Avatar";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Plus, Send, Users, User, X, Check } from "lucide-react";
@@ -8,7 +9,7 @@ type Conversation = {
   id: number; is_group: number; name: string;
   last_message: string | null; last_at: string | null; members: Member[];
 };
-type Message = { id: number; content: string; user_id: number; author_name: string; created_at: string };
+type Message = { id: number; content: string; user_id: number; author_name: string; author_avatar: string; created_at: string };
 
 export default function ChatPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -166,7 +167,7 @@ export default function ChatPage() {
                 return (
                   <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-gradient-to-r from-brand-600 to-brand-500 text-white" : "rounded-bl-md bg-white text-slate-800"}`}>
-                      {!mine && active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600">{m.author_name}</p>}
+                      {!mine && active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600"><span className="mr-1 inline-block align-middle"><Avatar name={m.author_name} src={m.author_avatar} size={20} /></span>{m.author_name}</p>}
                       <p className="whitespace-pre-wrap">{m.content}</p>
                       <p className={`mt-1 text-right text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
                         {new Date(m.created_at + "Z").toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
@@ -228,7 +229,8 @@ export default function ChatPage() {
                         <div className={`flex h-5 w-5 items-center justify-center rounded-full border ${checked ? "border-brand-600 bg-brand-600 text-white" : "border-slate-300"}`}>
                           {checked && <Check size={12} />}
                         </div>
-                        <span className="font-medium">{u.name}</span>
+                        <Avatar name={u.name} src={(u as { avatar?: string }).avatar} size={30} />
+                        <span className="font-medium">{u.name}<span className="ml-2 text-xs text-slate-400">{(u as { voice?: string }).voice}</span></span>
                       </button>
                     );
                   })}

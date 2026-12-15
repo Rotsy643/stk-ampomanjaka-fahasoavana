@@ -20,7 +20,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
     }
     const messages = db.prepare(`
-      SELECT m.*, u.name as author_name FROM messages m
+      SELECT m.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice FROM messages m
       JOIN users u ON u.id = m.user_id
       WHERE m.conversation_id = ? ORDER BY m.created_at ASC, m.id ASC LIMIT 500
     `).all(convId);

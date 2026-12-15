@@ -81,7 +81,7 @@ export default function LoginPage() {
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">Pupitre / Voix (optionnel)</label>
-                  <select className="input" value={voice} onChange={e => setVoice(e.target.value)}>
+                  <select required className="input" value={voice} onChange={e => setVoice(e.target.value)}>
                     <option value="">— Choisir —</option>
                     <option>Soprano</option>
                     <option>Alto</option>

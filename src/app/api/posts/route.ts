@@ -5,7 +5,7 @@ import { withUser } from "@/lib/api";
 export async function GET() {
   return withUser(async (user) => {
     const rows = db.prepare(`
-      SELECT p.*, u.name as author_name,
+      SELECT p.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice,
         (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) as like_count,
         (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) as liked_by_me,
         (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count
@@ -13,7 +13,7 @@ export async function GET() {
       ORDER BY p.created_at DESC, p.id DESC LIMIT 100
     `).all(user.id);
     const comments = db.prepare(`
-      SELECT c.*, u.name as author_name FROM comments c
+      SELECT c.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice FROM comments c
       JOIN users u ON u.id = c.user_id ORDER BY c.created_at ASC
     `).all();
     const byPost = new Map<number, typeof comments>();

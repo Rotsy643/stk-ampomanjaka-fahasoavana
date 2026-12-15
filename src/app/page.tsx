@@ -1,13 +1,14 @@
 "use client";
+import Avatar from "@/components/Avatar";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Video, Megaphone, Heart, MessageSquare, Send, Loader2, Info } from "lucide-react";
 
 type Media = { url: string; type: string };
-type Comment = { id: number; content: string; author_name: string; created_at: string; user_id: number };
+type Comment = { id: number; content: string; author_name: string; author_avatar: string; created_at: string; user_id: number };
 type Post = {
   id: number; content: string; media: Media[]; is_news: number; created_at: string;
-  author_name: string; user_id: number;
+  author_name: string; author_avatar: string; author_voice: string; user_id: number;
   like_count: number; liked_by_me: number; comment_count: number; comments: Comment[];
 };
 
@@ -201,12 +202,10 @@ export default function AccueilPage() {
       {posts.map(post => (
         <article key={post.id} className="card p-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-bold text-brand-700">
-              {post.author_name.slice(0, 2).toUpperCase()}
-            </div>
+            <Avatar name={post.author_name} src={post.author_avatar} />
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-slate-800">{post.author_name}</p>
+                <p className="text-sm font-semibold text-slate-800">{post.author_name}{post.author_voice && <span className="badge ml-2">{post.author_voice}</span>}</p>
                 {post.is_news === 1 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
                     <Megaphone size={11} /> ACTUALITÉ
@@ -233,6 +232,7 @@ export default function AccueilPage() {
             <div className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3">
               {post.comments.map(c => (
                 <div key={c.id} className="text-sm">
+                  <span className="mr-1 inline-block align-middle"><Avatar name={c.author_name} src={c.author_avatar} size={22} /></span>
                   <span className="font-semibold text-slate-700">{c.author_name}</span>{" "}
                   <span className="text-slate-600">{c.content}</span>
                 </div>
