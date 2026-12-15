@@ -70,9 +70,10 @@ Réponds UNIQUEMENT avec un JSON valide, sans texte autour, au format exact :
           max_tokens: 4000,
         }),
       });
-      if (!res.ok) throw new Error(`Erreur API IA (${res.status})`);
+      if (!res.ok) throw new Error(`Erreur API IA (${res.status}) : ${(await res.text()).slice(0, 300)}`);
       const data = await res.json();
-      const text: string = data.choices?.[0]?.message?.content || "";
+      // Certains modèles écrivent leur raisonnement entre <think> : on le retire
+      const text: string = (data.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "");
       const match = text.match(/\{[\s\S]*\}/);
       if (!match) throw new Error("Réponse IA illisible");
       const parsed = JSON.parse(match[0]);
