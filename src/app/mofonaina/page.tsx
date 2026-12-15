@@ -67,7 +67,7 @@ export default function MofonainaPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2 text-xl font-bold text-slate-800">
-            <Sunrise className="text-amber-500" /> Mofon&apos;aina
+            <Sunrise className="text-brand-600" /> Mofon&apos;aina
           </h1>
           <p className="text-sm capitalize text-slate-400">{dateLabel}</p>
         </div>
@@ -137,14 +137,15 @@ export default function MofonainaPage() {
 
       {verse && (
         <div className="card overflow-hidden">
-          <div className="bg-gradient-to-br from-amber-400 via-orange-400 to-rose-400 p-6 text-white">
-            <Sunrise size={28} className="mb-3 opacity-90" />
-            <p className="text-xs font-bold uppercase tracking-widest text-white/80">Verset du jour</p>
-            {verse.reference && (
-              <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-sm font-bold backdrop-blur">
-                <BookOpen size={13} /> {verse.reference}
+          {/* Photo facultative : public/mofonaina-hero.jpg */}
+          <div className="flex min-h-[20rem] flex-col justify-end bg-slate-600 p-4 text-white"
+            style={{ backgroundImage: "url(/mofonaina-hero.jpg), linear-gradient(160deg,#4b5563,#2f6fdb)", backgroundSize: "cover", backgroundPosition: "center" }}>
+            <div className="rounded-2xl border border-white/20 bg-slate-900/45 p-5 backdrop-blur-md">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <BookOpen size={15} /> {verse.reference || "Verset du jour"}
               </p>
-            )}
+              <p lang="mg" className="mt-3 text-xl leading-relaxed">{verse.text_mg || "—"}</p>
+            </div>
           </div>
           {editing ? (
             <div className="space-y-3 p-5">
@@ -167,11 +168,7 @@ export default function MofonainaPage() {
           ) : (
             <div className="divide-y divide-slate-100">
               <div className="p-5">
-                <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-brand-500">Malagasy</p>
-                <p className="text-lg leading-relaxed text-slate-800">{verse.text_mg || "—"}</p>
-              </div>
-              <div className="p-5">
-                <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-amber-500">Français</p>
+                <p className="mb-1 text-[11px] font-bold uppercase tracking-widest text-brand-600">Français</p>
                 <p className="leading-relaxed text-slate-700">{verse.text_fr || "—"}</p>
               </div>
               <div className="flex items-center justify-between p-4">

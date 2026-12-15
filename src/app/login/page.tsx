@@ -39,7 +39,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-brand-700 via-brand-600 to-brand-400 px-4 py-10">
+    <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-700 via-brand-700 to-brand-500 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center text-white">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">

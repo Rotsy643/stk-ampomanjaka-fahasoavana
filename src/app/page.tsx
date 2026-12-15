@@ -43,6 +43,7 @@ export default function AccueilPage() {
   const [uploading, setUploading] = useState(false);
   const [posting, setPosting] = useState(false);
   const [commentDraft, setCommentDraft] = useState<Record<number, string>>({});
+  const [loaded, setLoaded] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLInputElement>(null);
 
@@ -57,6 +58,7 @@ export default function AccueilPage() {
       media: typeof p.media === "string" ? JSON.parse(p.media || "[]") : (p.media || []),
     })));
     setMe(user);
+    setLoaded(true);
   }, []);
 
   useEffect(() => { load(); }, [load]);
@@ -182,7 +184,14 @@ export default function AccueilPage() {
         </div>
       )}
 
-      {posts.length === 0 && (
+      {!loaded && [0, 1].map(i => (
+        <div key={i} className="card space-y-3 p-4">
+          <div className="skeleton h-10 w-40" />
+          <div className="skeleton h-40 w-full" />
+        </div>
+      ))}
+
+      {loaded && posts.length === 0 && (
         <div className="card p-10 text-center text-slate-400">
           <Info className="mx-auto mb-3" size={32} />
           Aucune publication pour le moment. Partagez la première actualité de la chorale !

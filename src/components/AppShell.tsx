@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Home, Music, ListMusic, MessageCircle, Music4, Sunrise, LogOut, Menu, X
+  Home, Music, ListMusic, MessageCircle, Music4, Sunrise, LogOut, Menu, X, SunMoon
 } from "lucide-react";
 import { useState } from "react";
 
@@ -20,6 +20,11 @@ type User = { id: number; name: string; email: string; role: string; voice: stri
 
 function initials(name: string) {
   return name.split(" ").map(p => p[0]).slice(0, 2).join("").toUpperCase();
+}
+
+function toggleTheme() {
+  const dark = document.documentElement.classList.toggle("dark");
+  try { localStorage.setItem("theme", dark ? "dark" : "light"); } catch {}
 }
 
 export default function AppShell({ user, children }: { user: User; children: React.ReactNode }) {
@@ -67,6 +72,9 @@ export default function AppShell({ user, children }: { user: User; children: Rea
               <p className="truncate text-xs text-slate-400">{user.voice || user.email}</p>
             </div>
           </div>
+          <button onClick={toggleTheme} className="nav-item w-full">
+            <SunMoon size={18} /> Clair / sombre
+          </button>
           <button onClick={logout} className="nav-item w-full text-red-500 hover:bg-red-50 hover:text-red-600">
             <LogOut size={18} /> Se déconnecter
           </button>
@@ -81,27 +89,38 @@ export default function AppShell({ user, children }: { user: User; children: Rea
           </div>
           <span className="text-sm font-bold text-slate-800">Ampomanjaka Fahasoavana</span>
         </div>
-        <button onClick={() => setOpen(!open)} className="rounded-lg p-2 hover:bg-slate-100">
-          {open ? <X size={20} /> : <Menu size={20} />}
+        <button onClick={toggleTheme} aria-label="Changer de thème" className="rounded-lg p-2 hover:bg-slate-100">
+          <SunMoon size={20} />
         </button>
       </header>
       {open && (
-        <div className="fixed inset-0 z-30 lg:hidden" onClick={() => setOpen(false)}>
-          <div className="absolute inset-x-0 top-[57px] border-b border-slate-200 bg-white p-4 shadow-lg">
-            <nav className="space-y-1">
-              {NAV.map(({ href, label, icon: Icon }) => (
-                <Link key={href} href={href} onClick={() => setOpen(false)}
-                  className={`nav-item ${isActive(href) ? "nav-item-active" : ""}`}>
-                  <Icon size={18} /> {label}
-                </Link>
-              ))}
-              <button onClick={logout} className="nav-item w-full text-red-500">
-                <LogOut size={18} /> Se déconnecter
-              </button>
-            </nav>
+        <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setOpen(false)}>
+          <div className="absolute inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] space-y-1 rounded-2xl bg-white p-3 shadow-lg">
+            {NAV.filter(n => ["/gestion", "/instruments"].includes(n.href)).map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} onClick={() => setOpen(false)}
+                className={`nav-item ${isActive(href) ? "nav-item-active" : ""}`}>
+                <Icon size={18} /> {label}
+              </Link>
+            ))}
+            <button onClick={logout} className="nav-item w-full text-red-500">
+              <LogOut size={18} /> Se déconnecter
+            </button>
           </div>
         </div>
       )}
+
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
+        {NAV.filter(n => !["/gestion", "/instruments"].includes(n.href)).map(({ href, label, icon: Icon }) => (
+          <Link key={href} href={href} onClick={() => setOpen(false)}
+            className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium ${isActive(href) ? "text-brand-600" : "text-slate-500"}`}>
+            <Icon size={20} /> {label}
+          </Link>
+        ))}
+        <button onClick={() => setOpen(!open)} aria-expanded={open}
+          className="flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium text-slate-500">
+          {open ? <X size={20} /> : <Menu size={20} />} Plus
+        </button>
+      </nav>
 
       <main className="flex-1 px-4 pb-24 pt-20 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">
         <div className="mx-auto max-w-3xl">{children}</div>

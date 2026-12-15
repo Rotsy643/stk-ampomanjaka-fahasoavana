@@ -110,7 +110,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-6rem)]">
+    <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-6rem)]">
       {/* Liste conversations */}
       <div className={`flex w-full flex-col border-r border-slate-100 sm:w-80 sm:shrink-0 ${active ? "hidden sm:flex" : "flex"}`}>
         <div className="flex items-center justify-between border-b border-slate-100 p-4">

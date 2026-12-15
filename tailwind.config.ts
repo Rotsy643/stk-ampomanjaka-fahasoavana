@@ -1,14 +1,15 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  darkMode: "class",
   content: ["./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
         brand: {
-          50: "#eef4ff", 100: "#dfe9ff", 200: "#c5d6ff", 300: "#a2baff",
-          400: "#7d94fc", 500: "#5e6ef5", 600: "#4749e8", 700: "#3b3bcd",
-          800: "#3233a5", 900: "#2e3082"
+          50: "#eef5fe", 100: "#dceafd", 200: "#bdd6fb", 300: "#93bbf7",
+          400: "#6399ee", 500: "#3f80e6", 600: "#2f6fdb", 700: "#285dba",
+          800: "#254e96", 900: "#234277"
         }
       },
       boxShadow: {

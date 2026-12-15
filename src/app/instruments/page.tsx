@@ -181,7 +181,7 @@ export default function InstrumentsPage() {
             {PIANO_KEYS.filter(k => k.type === "white").map(k => (
               <button key={k.note}
                 onPointerDown={() => playTone(NOTE_FREQUENCIES[k.note], `p-${k.note}`, 1.2, "triangle")}
-                className="relative flex-1 rounded-b-lg border border-slate-300 bg-white pb-2 shadow-inner transition active:bg-brand-100">
+                className="relative flex-1 rounded-b-lg border border-slate-300 keep-light bg-white pb-2 shadow-inner transition active:bg-brand-100">
                 <span className="absolute bottom-2 left-1/2 -translate-x-1/2 text-[10px] font-bold text-slate-400">{k.label}</span>
               </button>
             ))}
