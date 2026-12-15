@@ -10,6 +10,8 @@ const themeScript = `try{var t=localStorage.getItem("theme");if(t==="dark"||(!t&
 export const metadata: Metadata = {
   title: "STK Ampomanjaka Fahasoavana",
   description: "Application de la chorale STK Ampomanjaka Fahasoavana",
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "STK", statusBarStyle: "default" },
 };
 
 export const viewport: Viewport = {
