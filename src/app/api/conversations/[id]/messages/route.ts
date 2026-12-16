@@ -31,7 +31,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
         ON CONFLICT(conversation_id, user_id) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)
       `).run(convId, user.id, last.id);
     }
-    return NextResponse.json({ messages });
+    // Jusqu'où les autres ont lu (pour les coches ✓✓)
+    const reads = await db.prepare(
+      "SELECT user_id, last_read_id FROM conversation_reads WHERE conversation_id = ? AND user_id != ?"
+    ).all(convId, user.id);
+    return NextResponse.json({ messages, reads });
   });
 }
 
@@ -42,10 +46,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (!(await isMember(convId, user.id))) {
       return NextResponse.json({ error: "Non autorisé" }, { status: 403 });
     }
-    const { content } = await req.json();
-    if (!content?.trim()) return NextResponse.json({ error: "Message vide" }, { status: 400 });
-    const info = await db.prepare("INSERT INTO messages (conversation_id, user_id, content) VALUES (?, ?, ?)")
-      .run(convId, user.id, content.trim());
+    const { content, attachment } = await req.json();
+    const text = String(content || "").trim();
+    let url = "", name = "", kind = "";
+    if (attachment) {
+      url = String(attachment.url || "");
+      // Seuls les fichiers envoyés par l'application sont acceptés
+      const ok = url.startsWith("/api/files/") || /^https:\/\/[a-z0-9-]+\.public\.blob\.vercel-storage\.com\//i.test(url);
+      kind = String(attachment.kind);
+      if (!ok || !["image", "video", "voice", "file"].includes(kind)) {
+        return NextResponse.json({ error: "Pièce jointe invalide" }, { status: 400 });
+      }
+      name = String(attachment.name || "Fichier").slice(0, 150);
+    }
+    if (!text && !url) return NextResponse.json({ error: "Message vide" }, { status: 400 });
+    const info = await db.prepare(
+      "INSERT INTO messages (conversation_id, user_id, content, attachment_url, attachment_name, attachment_kind) VALUES (?, ?, ?, ?, ?, ?)"
+    ).run(convId, user.id, text, url, name, kind);
     return NextResponse.json({ ok: true, id: info.lastInsertRowid });
   });
 }

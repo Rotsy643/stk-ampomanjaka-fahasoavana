@@ -42,7 +42,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
 
   const [unread, setUnread] = useState(0);
   useEffect(() => {
-    const load = () => fetch("/api/conversations")
+    const load = () => fetch(document.hidden ? "/api/conversations" : "/api/conversations?actif=1")
       .then(r => (r.ok ? r.json() : null))
       .then(d => d && setUnread(d.conversations.reduce((n: number, c: { unread: number }) => n + c.unread, 0)))
       .catch(() => {});

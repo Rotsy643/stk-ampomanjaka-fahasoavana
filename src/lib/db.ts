@@ -101,6 +101,12 @@ async function init() {
   await client.execute(`CREATE TABLE IF NOT EXISTS conversation_reads (
     conversation_id INTEGER NOT NULL, user_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL,
     PRIMARY KEY (conversation_id, user_id))`);
+  // Chat : présence en ligne et pièces jointes
+  if (!users.rows.some(r => r.name === "last_seen")) await client.execute("ALTER TABLE users ADD COLUMN last_seen TEXT");
+  const messages = await client.execute("PRAGMA table_info(messages)");
+  for (const col of ["attachment_url", "attachment_name", "attachment_kind"]) {
+    if (!messages.rows.some(r => r.name === col)) await client.execute(`ALTER TABLE messages ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`);
+  }
   await client.execute(`CREATE TABLE IF NOT EXISTS library_files (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id),

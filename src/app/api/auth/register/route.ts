@@ -29,7 +29,7 @@ export async function POST(req: Request) {
       .run(name, email.toLowerCase(), hash, role, voice || "");
     const newId = Number(info.lastInsertRowid);
     const groupIds = await db.prepare("SELECT id FROM conversations WHERE is_group = 1").all() as { id: number }[];
-    const insMember = db.prepare("INSERT INTO conversation_members (conversation_id, user_id) VALUES (?, ?)");
+    const insMember = db.prepare("INSERT OR IGNORE INTO conversation_members (conversation_id, user_id) VALUES (?, ?)");
     for (const g of groupIds) await insMember.run(g.id, newId);
     const token = await createSessionToken(newId);
     const res = NextResponse.json({ ok: true, role });

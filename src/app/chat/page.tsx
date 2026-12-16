@@ -2,14 +2,34 @@
 import Avatar from "@/components/Avatar";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Plus, Send, Users, User, X, Check } from "lucide-react";
+import { ArrowLeft, Plus, Send, Users, User, X, Check, CheckCheck, Paperclip, Mic, Trash2, FileText } from "lucide-react";
+import Lightbox from "@/components/Lightbox";
+import { sendFile } from "@/lib/upload-client";
 
-type Member = { id: number; name: string };
+type Member = { id: number; name: string; avatar?: string; last_seen?: string | null; online?: number };
 type Conversation = {
   id: number; is_group: number; name: string;
   last_message: string | null; last_at: string | null; unread: number; members: Member[];
 };
-type Message = { id: number; content: string; user_id: number; author_name: string; author_avatar: string; created_at: string };
+type Message = {
+  id: number; content: string; user_id: number; author_name: string; author_avatar: string; created_at: string;
+  attachment_url: string; attachment_name: string; attachment_kind: string;
+};
+type Read = { user_id: number; last_read_id: number };
+type Attachment = { url: string; name: string; kind: string };
+
+const ACCEPT = "image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt";
+const IMAGE_EXT = /\.(jpe?g|png|gif|webp)$/i;
+const VIDEO_EXT = /\.(mp4|webm|mov)$/i;
+
+function lastSeen(value?: string | null) {
+  if (!value) return "Hors ligne";
+  const d = new Date(value.replace(" ", "T") + "Z");
+  const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  return d.toDateString() === new Date().toDateString()
+    ? `Vu à ${time}`
+    : `Vu le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${time}`;
+}
 
 export default function ChatPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -23,9 +43,20 @@ export default function ChatPage() {
   const [groupName, setGroupName] = useState("");
   const [isGroup, setIsGroup] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [reads, setReads] = useState<Read[]>([]);
+  const [showMembers, setShowMembers] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [seconds, setSeconds] = useState(0);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const keepRef = useRef(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const activeId = active?.id;
 
   const loadConversations = useCallback(async () => {
-    const [convRes, meRes] = await Promise.all([fetch("/api/conversations"), fetch("/api/auth/me")]);
+    const [convRes, meRes] = await Promise.all([fetch(document.hidden ? "/api/conversations" : "/api/conversations?actif=1"), fetch("/api/auth/me")]);
     const { conversations } = await convRes.json();
     const { user } = await meRes.json();
     setConversations(conversations || []);
@@ -42,8 +73,9 @@ export default function ChatPage() {
     if (!active || document.hidden) return;
     const res = await fetch(`/api/conversations/${active.id}/messages`);
     if (!res.ok) return;
-    const { messages } = await res.json();
+    const { messages, reads } = await res.json();
     setMessages(messages || []);
+    setReads(reads || []);
   }, [active]);
 
   useEffect(() => {
@@ -53,9 +85,28 @@ export default function ChatPage() {
     return () => clearInterval(t);
   }, [active, loadMessages]);
 
+  // On ne descend que lorsqu'un nouveau message arrive
+  const lastId = messages[messages.length - 1]?.id;
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
+  }, [lastId]);
+
+  // Changement de conversation : on repart de zéro
+  useEffect(() => {
+    setMessages([]); setReads([]); setError(""); setShowMembers(false);
+    return () => { keepRef.current = false; recorderRef.current?.state === "recording" && recorderRef.current.stop(); };
+  }, [activeId]);
+
+  useEffect(() => {
+    if (!recording) return;
+    const t = setInterval(() => setSeconds(s => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [recording]);
+
+  // Arrêt automatique après 5 minutes
+  useEffect(() => {
+    if (recording && seconds >= 300) stopRecording(true);
+  }, [recording, seconds]);
 
   async function openNew() {
     setShowNew(true);
@@ -91,17 +142,76 @@ export default function ChatPage() {
     }
   }
 
+  async function post(convId: number, body: { content?: string; attachment?: Attachment }) {
+    const res = await fetch(`/api/conversations/${convId}/messages`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    if (!res?.ok) setError("Message non envoyé. Vérifiez la connexion.");
+    await loadMessages();
+    await loadConversations();
+    return !!res?.ok;
+  }
+
   async function sendMessage() {
     const text = draft.trim();
     if (!text || !active) return;
-    setDraft("");
-    await fetch(`/api/conversations/${active.id}/messages`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ content: text }),
-    });
-    await loadMessages();
-    await loadConversations();
+    setDraft(""); setError("");
+    if (!(await post(active.id, { content: text }))) setDraft(text);
+  }
+
+  async function sendAttachment(file: File, kind: string, convId: number) {
+    setError("");
+    if (file.size > 50 * 1024 * 1024) { setError("Fichier trop volumineux (50 Mo maximum)."); return; }
+    setBusy(true);
+    const sent = await sendFile(file);
+    if (sent) await post(convId, { attachment: { url: sent.url, name: file.name, kind } });
+    else setError("Envoi impossible : type de fichier non autorisé ou connexion coupée.");
+    setBusy(false);
+  }
+
+  function pickFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !active) return;
+    const kind = IMAGE_EXT.test(file.name) ? "image" : VIDEO_EXT.test(file.name) ? "video" : "file";
+    sendAttachment(file, kind, active.id);
+  }
+
+  async function startRecording() {
+    if (!active) return;
+    setError("");
+    const convId = active.id;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      // MP4 (AAC) en priorité : lisible aussi sur iPhone
+      const mime = ["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/mp4", "audio/ogg"]
+        .find(t => MediaRecorder.isTypeSupported(t));
+      const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48000 } : undefined);
+      const chunks: Blob[] = [];
+      recorder.ondataavailable = e => chunks.push(e.data);
+      recorder.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        setRecording(false);
+        if (!keepRef.current) return;
+        const type = (recorder.mimeType || "audio/webm").split(";")[0];
+        const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+        sendAttachment(new File(chunks, `vocal.${ext}`, { type }), "voice", convId);
+      };
+      recorderRef.current = recorder;
+      keepRef.current = false;
+      recorder.start();
+      setSeconds(0);
+      setRecording(true);
+    } catch {
+      setError("Micro indisponible. Autorisez le micro dans le navigateur.");
+    }
+  }
+
+  function stopRecording(send: boolean) {
+    keepRef.current = send;
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
   }
 
   function convTitle(c: Conversation) {
@@ -109,6 +219,14 @@ export default function ChatPage() {
     const other = c.members.find(m => m.id !== meId);
     return other?.name || "Conversation";
   }
+
+  // Version à jour de la conversation ouverte (présence, membres)
+  const current = conversations.find(c => c.id === activeId) ?? active;
+  const otherOf = (c: Conversation) => c.members.find(m => m.id !== meId);
+  const onlineCount = current?.members.filter(m => m.online).length ?? 0;
+  const lastMine = [...messages].reverse().find(m => m.user_id === meId)?.id;
+  const readers = (id: number) => reads.filter(r => r.last_read_id >= id).length;
+  const photos = messages.filter(m => m.attachment_kind === "image").map(m => m.attachment_url);
 
   return (
     <div className="flex h-[calc(100dvh-10rem-env(safe-area-inset-bottom))] overflow-hidden rounded-2xl border border-slate-200 bg-white lg:h-[calc(100vh-6rem)]">
@@ -127,8 +245,13 @@ export default function ChatPage() {
           {conversations.map(c => (
             <button key={c.id} onClick={() => setActive(c)}
               className={`flex w-full items-center gap-3 border-b border-slate-50 px-4 py-3 text-left transition hover:bg-slate-50 ${active?.id === c.id ? "bg-brand-50" : ""}`}>
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white ${c.is_group ? "bg-gradient-to-br from-emerald-500 to-emerald-400" : "bg-gradient-to-br from-brand-500 to-brand-400"}`}>
-                {c.is_group ? <Users size={17} /> : <User size={17} />}
+              <div className="relative shrink-0">
+                <div className={`flex h-10 w-10 items-center justify-center rounded-full text-white ${c.is_group ? "bg-gradient-to-br from-emerald-500 to-emerald-400" : "bg-gradient-to-br from-brand-500 to-brand-400"}`}>
+                  {c.is_group ? <Users size={17} /> : <User size={17} />}
+                </div>
+                {!c.is_group && !!otherOf(c)?.online && (
+                  <span aria-label="En ligne" className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-white bg-green-500" />
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-slate-800">{convTitle(c)}</p>
@@ -157,13 +280,28 @@ export default function ChatPage() {
               <div className={`flex h-9 w-9 items-center justify-center rounded-full text-white ${active.is_group ? "bg-emerald-500" : "bg-brand-500"}`}>
                 {active.is_group ? <Users size={15} /> : <User size={15} />}
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-slate-800">{convTitle(active)}</p>
+              <button onClick={() => setShowMembers(v => !v)} disabled={!current?.is_group} className="min-w-0 flex-1 text-left">
+                <p className="truncate text-sm font-bold text-slate-800">{current && convTitle(current)}</p>
                 <p className="truncate text-xs text-slate-400">
-                  {active.is_group ? `${active.members.length} membres` : "Message privé"}
+                  {current?.is_group
+                    ? `${current.members.length} membres · ${onlineCount} en ligne`
+                    : current && (otherOf(current)?.online ? "En ligne" : lastSeen(otherOf(current)?.last_seen))}
                 </p>
-              </div>
+              </button>
             </div>
+            {showMembers && !!current?.is_group && (
+              <ul className="max-h-48 overflow-y-auto border-b border-slate-100 px-3 py-2">
+                {[...current.members].sort((a, b) => (b.online ?? 0) - (a.online ?? 0)).map(m => (
+                  <li key={m.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
+                    <Avatar name={m.name} src={m.avatar} size={26} />
+                    <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                    <span className={`text-xs ${m.online ? "font-semibold text-green-600" : "text-slate-400"}`}>
+                      {m.online ? "En ligne" : lastSeen(m.last_seen)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
             <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-4">
               {messages.map(m => {
                 const mine = m.user_id === meId;
@@ -171,9 +309,26 @@ export default function ChatPage() {
                   <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
                     <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-gradient-to-r from-brand-600 to-brand-500 text-white" : "rounded-bl-md bg-white text-slate-800"}`}>
                       {!mine && !!active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600"><span className="mr-1 inline-block align-middle"><Avatar name={m.author_name} src={m.author_avatar} size={20} /></span>{m.author_name}</p>}
-                      <p className="whitespace-pre-wrap">{m.content}</p>
-                      <p className={`mt-1 text-right text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
+                      {m.attachment_kind === "image" && (
+                        <button onClick={() => setPhoto(m.attachment_url)} className="block">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={m.attachment_url} alt="Photo" className="max-h-64 rounded-xl object-cover" />
+                        </button>
+                      )}
+                      {m.attachment_kind === "video" && <video src={m.attachment_url} controls preload="metadata" className="max-h-64 w-full rounded-xl" />}
+                      {m.attachment_kind === "voice" && <audio src={m.attachment_url} controls preload="metadata" className="w-60 max-w-full" />}
+                      {m.attachment_kind === "file" && (
+                        <a href={m.attachment_url} target="_blank" rel="noreferrer" className="flex items-center gap-2 font-semibold underline">
+                          <FileText size={18} className="shrink-0" /><span className="break-all">{m.attachment_name}</span>
+                        </a>
+                      )}
+                      {!!m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
+                      <p className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
                         {new Date(m.created_at + "Z").toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                        {mine && (readers(m.id) > 0
+                          ? <CheckCheck size={13} aria-label="Lu" className="text-white" />
+                          : <Check size={13} aria-label="Envoyé" />)}
+                        {mine && !!current?.is_group && m.id === lastMine && readers(m.id) > 0 && <span>Vu par {readers(m.id)}</span>}
                       </p>
                     </div>
                   </div>
@@ -181,17 +336,48 @@ export default function ChatPage() {
               })}
               <div ref={bottomRef} />
             </div>
-            <div className="flex gap-2 border-t border-slate-100 p-3">
-              <input className="input" placeholder="Écrire un message…" value={draft}
-                onChange={e => setDraft(e.target.value)}
-                onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendMessage()} />
-              <button onClick={sendMessage} className="btn-primary !px-4" disabled={!draft.trim()}>
-                <Send size={16} />
-              </button>
-            </div>
+            {(error || busy) && (
+              <p role="status" className={`px-3 pt-2 text-xs ${error ? "text-red-500" : "text-slate-400"}`}>{error || "Envoi en cours…"}</p>
+            )}
+            {recording ? (
+              <div className="flex items-center gap-3 border-t border-slate-100 p-3">
+                <button onClick={() => stopRecording(false)} aria-label="Annuler le message vocal" className="rounded-lg p-2 text-red-500 hover:bg-slate-100">
+                  <Trash2 size={18} />
+                </button>
+                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-500" />
+                <span className="flex-1 text-sm text-slate-700">
+                  Enregistrement {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+                </span>
+                <button onClick={() => stopRecording(true)} aria-label="Envoyer le message vocal" className="btn-primary !px-4">
+                  <Send size={16} />
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 border-t border-slate-100 p-3">
+                <input ref={fileRef} type="file" accept={ACCEPT} onChange={pickFile} className="hidden" />
+                <button onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Joindre une photo ou un document"
+                  className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50">
+                  <Paperclip size={20} />
+                </button>
+                <input className="input min-w-0" placeholder="Écrire un message…" value={draft}
+                  onChange={e => setDraft(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendMessage()} />
+                {draft.trim() ? (
+                  <button onClick={sendMessage} aria-label="Envoyer" className="btn-primary !px-4">
+                    <Send size={16} />
+                  </button>
+                ) : (
+                  <button onClick={startRecording} disabled={busy} aria-label="Enregistrer un message vocal" className="btn-primary !px-4">
+                    <Mic size={16} />
+                  </button>
+                )}
+              </div>
+            )}
           </>
         )}
       </div>
+
+      {photo && <Lightbox images={photos} start={Math.max(0, photos.indexOf(photo))} onClose={() => setPhoto(null)} />}
 
       {/* Nouvelle conversation */}
       {showNew && (
