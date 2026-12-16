@@ -101,6 +101,15 @@ async function init() {
   await client.execute(`CREATE TABLE IF NOT EXISTS conversation_reads (
     conversation_id INTEGER NOT NULL, user_id INTEGER NOT NULL, last_read_id INTEGER NOT NULL,
     PRIMARY KEY (conversation_id, user_id))`);
+  await client.execute(`CREATE TABLE IF NOT EXISTS library_files (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id),
+    name TEXT NOT NULL,
+    url TEXT NOT NULL,
+    type TEXT NOT NULL DEFAULT '',
+    size INTEGER NOT NULL DEFAULT 0,
+    category TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
 }
 
 const g = globalThis as unknown as { __stkReady?: Promise<void> };

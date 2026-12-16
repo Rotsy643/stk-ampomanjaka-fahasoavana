@@ -21,7 +21,8 @@ export function POST(req: Request) {
     const kindDir = [".jpg", ".jpeg", ".png", ".gif", ".webp"].includes(ext) ? "images"
       : [".mp4", ".webm", ".mov"].includes(ext) ? "videos"
       : [".mp3", ".wav", ".ogg", ".m4a"].includes(ext) ? "audios"
-      : ext === ".pdf" ? "pdfs" : null;
+      : ext === ".pdf" ? "pdfs"
+      : [".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt"].includes(ext) ? "documents" : null;
     if (!kindDir) return NextResponse.json({ error: "Type de fichier non autorisé" }, { status: 415 });
     const dir = path.join(process.cwd(), "data", "uploads", kindDir);
     fs.mkdirSync(dir, { recursive: true });

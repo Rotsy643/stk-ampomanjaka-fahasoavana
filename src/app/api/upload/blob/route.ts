@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getSessionUser } from "@/lib/auth";
 
-const EXT = /\.(jpe?g|png|gif|webp|mp4|webm|mov|mp3|wav|ogg|m4a|pdf)$/i;
+const EXT = /\.(jpe?g|png|gif|webp|mp4|webm|mov|mp3|wav|ogg|m4a|pdf|docx?|xlsx?|pptx?|txt)$/i;
 
 export async function POST(req: Request) {
   const body = (await req.json()) as HandleUploadBody;
@@ -16,7 +16,12 @@ export async function POST(req: Request) {
         if (!user) throw new Error("Non connecté");
         if (!EXT.test(pathname)) throw new Error("Type de fichier non autorisé");
         return {
-          allowedContentTypes: ["image/*", "video/*", "audio/*", "application/pdf"],
+          allowedContentTypes: [
+            "image/*", "video/*", "audio/*", "application/pdf", "text/plain",
+            "application/msword", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            "application/vnd.ms-excel", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "application/vnd.ms-powerpoint", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+          ],
           maximumSizeInBytes: 50 * 1024 * 1024,
           addRandomSuffix: true,
         };
