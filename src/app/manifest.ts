@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "STK Ampomanjaka Fahasoavana",
-    short_name: "STK",
+    short_name: "STK Ampomanjaka",
     description: "Application de la chorale STK Ampomanjaka Fahasoavana",
     start_url: "/",
     display: "standalone",
