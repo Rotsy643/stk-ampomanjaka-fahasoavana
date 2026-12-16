@@ -136,7 +136,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
         </button>
       </nav>
 
-      <main className="flex-1 px-4 pb-24 pt-20 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">
+      <main className="min-w-0 flex-1 px-4 pb-24 pt-20 lg:ml-64 lg:px-8 lg:pb-10 lg:pt-8">
         <div className="mx-auto max-w-3xl">{children}</div>
       </main>
     </div>

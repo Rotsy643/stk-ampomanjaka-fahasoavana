@@ -54,3 +54,6 @@ body {
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 .dark .keep-light span { color: #64748b; }
 .dark .bg-slate-200\/60 { background-color: #2a303a; }
+
+/* Liens et mots très longs : on coupe au lieu d'élargir la page */
+main p, main pre, main li, main article, main h1, main h2 { overflow-wrap: anywhere; }

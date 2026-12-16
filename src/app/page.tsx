@@ -2,6 +2,7 @@
 import Lightbox from "@/components/Lightbox";
 import { sendFile } from "@/lib/upload-client";
 import Avatar from "@/components/Avatar";
+import Link from "next/link";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ImagePlus, Video, Megaphone, Heart, MessageSquare, Send, Loader2, Info, X } from "lucide-react";
@@ -218,10 +219,12 @@ export default function AccueilPage() {
       {posts.map(post => (
         <article key={post.id} className="card p-4">
           <div className="flex items-center gap-3">
-            <Avatar name={post.author_name} src={post.author_avatar} />
+            <Link href={`/membres/${post.user_id}`} aria-label={`Profil de ${post.author_name}`}>
+              <Avatar name={post.author_name} src={post.author_avatar} />
+            </Link>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-semibold text-slate-800">{post.author_name}{post.author_voice && <span className="badge ml-2">{post.author_voice}</span>}</p>
+                <p className="text-sm font-semibold text-slate-800"><Link href={`/membres/${post.user_id}`} className="hover:underline">{post.author_name}</Link>{post.author_voice && <span className="badge ml-2">{post.author_voice}</span>}</p>
                 {post.is_news === 1 && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">
                     <Megaphone size={11} /> ACTUALITÉ
@@ -257,7 +260,7 @@ export default function AccueilPage() {
                 .map(c => (
                 <div key={c.id} className={`${c.parent_id ? "ml-8 border-l-2 border-brand-400 pl-3 " : ""}text-sm`}>
                   <span className="mr-1 inline-block align-middle"><Avatar name={c.author_name} src={c.author_avatar} size={22} /></span>
-                  <span className="font-semibold text-slate-700">{c.author_name}</span>{" "}
+                  <Link href={`/membres/${c.user_id}`} className="font-semibold text-slate-700 hover:underline">{c.author_name}</Link>{" "}
                   <span className="text-slate-600">{c.content}</span>
                   {me && (
                     <button type="button" className="mt-1 block text-xs font-semibold text-brand-600"
@@ -314,7 +317,7 @@ export default function AccueilPage() {
                 {likers.map(l => (
                   <li key={l.id} className="flex items-center gap-3">
                     <Avatar name={l.name} src={l.avatar} />
-                    <span className="text-sm font-semibold text-slate-800">{l.name}</span>
+                    <Link href={`/membres/${l.id}`} className="text-sm font-semibold text-slate-800 hover:underline">{l.name}</Link>
                     {l.voice && <span className="badge">{l.voice}</span>}
                   </li>
                 ))}

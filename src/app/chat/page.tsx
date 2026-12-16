@@ -4,6 +4,8 @@ import Avatar from "@/components/Avatar";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Plus, Send, Users, User, X, Check, CheckCheck, Paperclip, Mic, Trash2, FileText } from "lucide-react";
 import Lightbox from "@/components/Lightbox";
+import Link from "next/link";
+import { lastSeen } from "@/lib/presence";
 import { sendFile } from "@/lib/upload-client";
 
 type Member = { id: number; name: string; avatar?: string; last_seen?: string | null; online?: number };
@@ -21,15 +23,6 @@ type Attachment = { url: string; name: string; kind: string };
 const ACCEPT = "image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt";
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp)$/i;
 const VIDEO_EXT = /\.(mp4|webm|mov)$/i;
-
-function lastSeen(value?: string | null) {
-  if (!value) return "Hors ligne";
-  const d = new Date(value.replace(" ", "T") + "Z");
-  const time = d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-  return d.toDateString() === new Date().toDateString()
-    ? `Vu à ${time}`
-    : `Vu le ${d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} à ${time}`;
-}
 
 export default function ChatPage() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -54,6 +47,16 @@ export default function ChatPage() {
   const keepRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const activeId = active?.id;
+  const openedRef = useRef(false);
+
+  // Arrivée depuis un profil : /chat?c=12 ouvre directement la discussion
+  useEffect(() => {
+    if (openedRef.current || !conversations.length) return;
+    openedRef.current = true;
+    const wanted = Number(new URLSearchParams(window.location.search).get("c"));
+    const found = conversations.find(c => c.id === wanted);
+    if (found) setActive(found);
+  }, [conversations]);
 
   const loadConversations = useCallback(async () => {
     const [convRes, meRes] = await Promise.all([fetch(document.hidden ? "/api/conversations" : "/api/conversations?actif=1"), fetch("/api/auth/me")]);
@@ -288,13 +291,16 @@ export default function ChatPage() {
                     : current && (otherOf(current)?.online ? "En ligne" : lastSeen(otherOf(current)?.last_seen))}
                 </p>
               </button>
+              {current && !current.is_group && otherOf(current) && (
+                <Link href={`/membres/${otherOf(current)!.id}`} className="shrink-0 text-xs font-semibold text-brand-600">Profil</Link>
+              )}
             </div>
             {showMembers && !!current?.is_group && (
               <ul className="max-h-48 overflow-y-auto border-b border-slate-100 px-3 py-2">
                 {[...current.members].sort((a, b) => (b.online ?? 0) - (a.online ?? 0)).map(m => (
                   <li key={m.id} className="flex items-center gap-2 py-1 text-sm text-slate-700">
                     <Avatar name={m.name} src={m.avatar} size={26} />
-                    <span className="min-w-0 flex-1 truncate">{m.name}</span>
+                    <Link href={`/membres/${m.id}`} className="min-w-0 flex-1 truncate hover:underline">{m.name}</Link>
                     <span className={`text-xs ${m.online ? "font-semibold text-green-600" : "text-slate-400"}`}>
                       {m.online ? "En ligne" : lastSeen(m.last_seen)}
                     </span>

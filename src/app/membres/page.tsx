@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import Avatar from "@/components/Avatar";
+import Link from "next/link";
 import { Users } from "lucide-react";
 
 type Member = { id: number; name: string; role: string; voice: string; avatar: string };
@@ -41,14 +42,14 @@ export default function MembresPage() {
       <div className="card divide-y divide-slate-100 p-2">
         {shown.length === 0 && <p className="p-4 text-center text-sm text-slate-400">Aucun membre dans cette voix.</p>}
         {shown.map(m => (
-          <div key={m.id} className="flex items-center gap-3 px-2 py-3">
+          <Link key={m.id} href={`/membres/${m.id}`} className="flex items-center gap-3 rounded-xl px-2 py-3 hover:bg-slate-50">
             <Avatar name={m.name} src={m.avatar} size={40} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-slate-800">{m.name}</p>
             </div>
             {m.role === "admin" && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-700">ADMIN</span>}
             {m.voice && <span className="badge">{m.voice}</span>}
-          </div>
+          </Link>
         ))}
       </div>
     </div>

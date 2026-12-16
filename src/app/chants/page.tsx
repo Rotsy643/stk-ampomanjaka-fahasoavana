@@ -154,7 +154,7 @@ export default function ChantsPage() {
       <div className="grid gap-3 sm:grid-cols-2">
         {songs.map(song => (
           <button key={song.id} onClick={() => setViewing(song)}
-            className="card flex items-center gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
+            className="card flex min-w-0 items-center gap-4 p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md">
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-400 text-white">
               <FileMusic size={20} />
             </div>
