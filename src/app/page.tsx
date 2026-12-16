@@ -4,7 +4,7 @@ import { sendFile } from "@/lib/upload-client";
 import Avatar from "@/components/Avatar";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ImagePlus, Video, Megaphone, Heart, MessageSquare, Send, Loader2, Info } from "lucide-react";
+import { ImagePlus, Video, Megaphone, Heart, MessageSquare, Send, Loader2, Info, X } from "lucide-react";
 
 type Media = { url: string; type: string };
 type Comment = { id: number; parent_id: number | null; content: string; author_name: string; author_avatar: string; created_at: string; user_id: number };
@@ -15,6 +15,7 @@ type Post = {
 };
 
 type Me = { id: number; name: string; role: string };
+type Liker = { id: number; name: string; voice: string; avatar: string };
 
 function MediaGrid({ media }: { media: Media[] }) {
   const [open, setOpen] = useState<number | null>(null);
@@ -52,6 +53,8 @@ export default function AccueilPage() {
   const [replyTo, setReplyTo] = useState<Record<number, Comment | null>>({});
   const [commentDraft, setCommentDraft] = useState<Record<number, string>>({});
   const [loaded, setLoaded] = useState(false);
+  const [likersFor, setLikersFor] = useState<number | null>(null);
+  const [likers, setLikers] = useState<Liker[] | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLInputElement>(null);
 
@@ -113,6 +116,18 @@ export default function AccueilPage() {
       liked_by_me: p.liked_by_me ? 0 : 1,
       like_count: p.like_count + (p.liked_by_me ? -1 : 1),
     } : p));
+  }
+
+  async function showLikers(id: number) {
+    setLikersFor(id);
+    setLikers(null);
+    try {
+      const res = await fetch(`/api/posts/${id}/like`);
+      const data = await res.json();
+      setLikers(data.likers || []);
+    } catch {
+      setLikers([]);
+    }
   }
 
   async function sendComment(id: number) {
@@ -220,10 +235,16 @@ export default function AccueilPage() {
           <MediaGrid media={post.media} />
 
           <div className="mt-3 flex items-center gap-4 border-t border-slate-100 pt-3 text-sm">
-            <button onClick={() => toggleLike(post.id)}
-              className={`flex items-center gap-1.5 font-medium transition ${post.liked_by_me ? "text-rose-500" : "text-slate-500 hover:text-rose-500"}`}>
-              <Heart size={17} fill={post.liked_by_me ? "currentColor" : "none"} /> {post.like_count}
-            </button>
+            <div className="flex items-center gap-1.5 font-medium">
+              <button onClick={() => toggleLike(post.id)} aria-label="J'aime"
+                className={`transition ${post.liked_by_me ? "text-rose-500" : "text-slate-500 hover:text-rose-500"}`}>
+                <Heart size={17} fill={post.liked_by_me ? "currentColor" : "none"} />
+              </button>
+              <button onClick={() => showLikers(post.id)} disabled={post.like_count === 0}
+                aria-label="Voir qui a aimé" className="text-slate-500 hover:underline disabled:no-underline">
+                {post.like_count}
+              </button>
+            </div>
             <span className="flex items-center gap-1.5 text-slate-500">
               <MessageSquare size={16} /> {post.comment_count}
             </span>
@@ -278,6 +299,30 @@ export default function AccueilPage() {
           )}
         </article>
       ))}
+
+      {likersFor !== null && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center" onClick={() => setLikersFor(null)}>
+          <div className="card max-h-[70vh] w-full max-w-sm overflow-y-auto p-4" onClick={e => e.stopPropagation()}>
+            <div className="mb-3 flex items-center justify-between">
+              <p className="flex items-center gap-2 font-semibold text-slate-800"><Heart size={16} className="text-rose-500" /> J&apos;aime</p>
+              <button onClick={() => setLikersFor(null)} aria-label="Fermer" className="rounded-lg p-1 hover:bg-slate-100"><X size={18} /></button>
+            </div>
+            {!likers && <div className="skeleton h-10 w-full" />}
+            {likers && likers.length === 0 && <p className="text-sm text-slate-400">Personne pour le moment.</p>}
+            {likers && likers.length > 0 && (
+              <ul className="space-y-2">
+                {likers.map(l => (
+                  <li key={l.id} className="flex items-center gap-3">
+                    <Avatar name={l.name} src={l.avatar} />
+                    <span className="text-sm font-semibold text-slate-800">{l.name}</span>
+                    {l.voice && <span className="badge">{l.voice}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
