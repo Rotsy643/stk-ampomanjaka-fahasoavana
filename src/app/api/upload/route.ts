@@ -20,7 +20,7 @@ export function POST(req: Request) {
     const ext = path.extname(file.name).toLowerCase();
     const kindDir = [".jpg", ".jpeg", ".png", ".gif", ".webp"].includes(ext) ? "images"
       : [".mp4", ".webm", ".mov"].includes(ext) ? "videos"
-      : [".mp3", ".wav", ".ogg", ".m4a"].includes(ext) ? "audios"
+      : [".mp3", ".wav", ".ogg", ".oga", ".opus", ".m4a", ".aac", ".flac", ".weba"].includes(ext) ? "audios"
       : ext === ".pdf" ? "pdfs"
       : [".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".txt"].includes(ext) ? "documents" : null;
     if (!kindDir) return NextResponse.json({ error: "Type de fichier non autorisé" }, { status: 415 });

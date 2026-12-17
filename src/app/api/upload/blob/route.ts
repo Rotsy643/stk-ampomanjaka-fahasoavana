@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
 import { getSessionUser } from "@/lib/auth";
 
-const EXT = /\.(jpe?g|png|gif|webp|mp4|webm|mov|mp3|wav|ogg|m4a|pdf|docx?|xlsx?|pptx?|txt)$/i;
+const EXT = /\.(jpe?g|png|gif|webp|mp4|webm|mov|mp3|wav|ogg|oga|opus|m4a|aac|flac|weba|pdf|docx?|xlsx?|pptx?|txt)$/i;
 
 export async function POST(req: Request) {
   const body = (await req.json()) as HandleUploadBody;

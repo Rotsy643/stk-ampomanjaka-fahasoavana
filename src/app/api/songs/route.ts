@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+import { isStoredUrl } from "@/lib/storage";
 
 export async function GET(req: Request) {
   return withUser(async () => {
@@ -21,13 +22,19 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   return withUser(async (user) => {
-    const { title, category, tonality, lyrics, solfa_path, playback_path } = await req.json();
-    if (!title?.trim()) return NextResponse.json({ error: "Le titre est requis" }, { status: 400 });
+    const body = await req.json();
+    const title = String(body.title || "").trim().slice(0, 200);
+    if (!title) return NextResponse.json({ error: "Le titre est requis" }, { status: 400 });
+    const solfa = String(body.solfa_path || "");
+    const playback = String(body.playback_path || "");
+    if ((solfa && !isStoredUrl(solfa)) || (playback && !isStoredUrl(playback))) {
+      return NextResponse.json({ error: "Fichier non valide" }, { status: 400 });
+    }
     const info = await db.prepare(`
       INSERT INTO songs (title, category, tonality, lyrics, solfa_path, playback_path, created_by)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(title.trim(), category?.trim() || "Divers", tonality || "", lyrics || "",
-      solfa_path || "", playback_path || "", user.id);
+    `).run(title, String(body.category || "").trim().slice(0, 60) || "Autre", String(body.tonality || "").slice(0, 10),
+      String(body.lyrics || ""), solfa, playback, user.id);
     return NextResponse.json({ ok: true, id: info.lastInsertRowid });
   });
 }
