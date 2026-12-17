@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Music2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -43,10 +43,11 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-700 via-brand-700 to-brand-500 px-4 py-10">
       <div className="w-full max-w-md">
         <div className="mb-8 text-center text-white">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
-            <Music2 size={32} className="text-white" />
+          <div className="keep-light mx-auto mb-4 w-56 rounded-3xl bg-white p-4 shadow-xl shadow-black/10 sm:w-64">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="" className="h-auto w-full" />
           </div>
-          <h1 className="text-2xl font-bold">STK Ampomanjaka Fahasoavana</h1>
+          <h1 className="sr-only">STK Ampomanjaka Fahasoavana</h1>
           <p className="mt-1 text-sm text-white/80">Espace membre de la chorale</p>
         </div>
 

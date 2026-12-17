@@ -116,6 +116,24 @@ async function init() {
     size INTEGER NOT NULL DEFAULT 0,
     category TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+  // Présence aux répétitions du samedi
+  await client.execute(`CREATE TABLE IF NOT EXISTS attendance (
+    session_date TEXT NOT NULL, user_id INTEGER NOT NULL, status TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (session_date, user_id))`);
+  // Sondages
+  await client.execute(`CREATE TABLE IF NOT EXISTS polls (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL,
+    multiple INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0,
+    created_by INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+  await client.execute(`CREATE TABLE IF NOT EXISTS poll_options (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, poll_id INTEGER NOT NULL,
+    label TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 0)`);
+  await client.execute(`CREATE TABLE IF NOT EXISTS poll_votes (
+    poll_id INTEGER NOT NULL, option_id INTEGER NOT NULL, user_id INTEGER NOT NULL,
+    PRIMARY KEY (option_id, user_id))`);
+  // Réglages de l'application (photo de couverture…)
+  await client.execute(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`);
 }
 
 const g = globalThis as unknown as { __stkReady?: Promise<void> };
