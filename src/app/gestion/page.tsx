@@ -1,9 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Plus, Trash2, Search, Loader2, X, FileMusic } from "lucide-react";
+import { CalendarDays, Plus, Trash2, Search, Loader2, X, FileMusic, FileText } from "lucide-react";
 
-type Song = { id: number; title: string; category: string; tonality: string; lyrics: string };
+type Song = { id: number; title: string; category: string; tonality: string; lyrics: string; solfa_path: string; playback_path: string };
+
+// Même ordre des catégories que sur la page Chants ; chants classés de A à Z (accents ignorés)
+const CATEGORY_ORDER = ["Noël", "Pâques", "Pentecôte", "Nouvel an", "Ascension", "Fidirana", "Fifonana", "Rakitra", "Autre"];
+const collator = new Intl.Collator("fr", { sensitivity: "base", numeric: true });
+const norm = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 type ScheduleItem = {
   id: number; song_id: number; event_date: string; event_name: string; note: string;
   song_title: string; category: string; tonality: string;
@@ -42,20 +47,21 @@ export default function GestionPage() {
   useEffect(() => { load(); }, [load]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = norm(search.trim());
     if (!q) return songs;
     return songs.filter(s =>
-      s.title.toLowerCase().includes(q) || (s.lyrics || "").toLowerCase().includes(q)
+      norm(s.title).includes(q) || norm(s.lyrics || "").includes(q)
     );
   }, [songs, search]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Song[]>();
-    for (const s of filtered) {
+    for (const s of [...filtered].sort((a, b) => collator.compare(a.title, b.title))) {
       if (!map.has(s.category)) map.set(s.category, []);
       map.get(s.category)!.push(s);
     }
-    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+    const rank = (c: string) => (CATEGORY_ORDER.includes(c) ? CATEGORY_ORDER.indexOf(c) : CATEGORY_ORDER.length);
+    return [...map.entries()].sort((a, b) => rank(a[0]) - rank(b[0]) || collator.compare(a[0], b[0]));
   }, [filtered]);
 
   const today = new Date().toISOString().slice(0, 10);
@@ -292,6 +298,13 @@ export default function GestionPage() {
                       <p className="truncate font-medium text-slate-800">{s.title}</p>
                       {s.tonality && <p className="text-xs text-slate-400">Tonalité : {s.tonality}</p>}
                     </div>
+                    {s.solfa_path && (
+                      <a href={s.solfa_path} target="_blank" rel="noopener noreferrer"
+                        title={s.solfa_path.toLowerCase().endsWith(".pdf") ? "Ouvrir le PDF du chant" : "Voir la solfa du chant"}
+                        className="btn-ghost shrink-0 !px-3 !py-1.5 text-xs">
+                        <FileText size={14} /> {s.solfa_path.toLowerCase().endsWith(".pdf") ? "PDF" : "Solfa"}
+                      </a>
+                    )}
                   </div>
                 ))}
               </div>

@@ -11,7 +11,7 @@ type Song = {
 };
 type Me = { id: number; role: string };
 
-const CATEGORIES = ["Noël", "Pâques", "Pentecôte", "Nouvel an", "Ascension", "Fidirana", "Fifonana", "Fanatitra", "Autre"];
+const CATEGORIES = ["Noël", "Pâques", "Pentecôte", "Nouvel an", "Ascension", "Fidirana", "Fifonana", "Rakitra", "Autre"];
 const TONALITIES = ["", "Do", "Do#", "Ré", "Ré#", "Mi", "Fa", "Fa#", "Sol", "Sol#", "La", "La#", "Si"];
 
 const MAX_BYTES = 50 * 1024 * 1024;
