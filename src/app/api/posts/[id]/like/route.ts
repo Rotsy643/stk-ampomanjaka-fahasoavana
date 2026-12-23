@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+import { notify, snippet } from "@/lib/push";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return withUser(async () => {
@@ -23,6 +24,13 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ liked: false });
     }
     await db.prepare("INSERT INTO post_likes (post_id, user_id) VALUES (?, ?)").run(postId, user.id);
+    // L'auteur est prévenu (pas pour son propre j'aime, ni quand on retire le sien)
+    const post = (await db.prepare("SELECT user_id, content FROM posts WHERE id = ?").get(postId)) as { user_id: number; content: string } | undefined;
+    if (post && post.user_id !== user.id) {
+      notify([post.user_id], "likes", {
+        title: `${user.name} a aimé votre publication`, body: snippet(post.content) || "Touchez pour voir", url: "/", tag: `like-${postId}`,
+      });
+    }
     return NextResponse.json({ liked: true });
   });
 }

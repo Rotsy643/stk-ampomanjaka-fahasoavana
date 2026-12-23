@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+import { notify, snippet } from "@/lib/push";
 
 export async function GET() {
   return withUser(async (user) => {
@@ -35,6 +36,11 @@ export async function POST(req: Request) {
     const info = await db.prepare(
       "INSERT INTO posts (user_id, content, media, is_news) VALUES (?, ?, ?, ?)"
     ).run(user.id, content?.trim() || "", JSON.stringify(media || []), is_news ? 1 : 0);
+    const others = (await db.prepare("SELECT id FROM users WHERE id != ?").all(user.id)) as { id: number }[];
+    notify(others.map(o => o.id), "posts", {
+      title: is_news ? `Actualité de ${user.name}` : `${user.name} a publié`,
+      body: snippet(content || "") || "Nouvelle photo ou vidéo", url: "/", tag: `post-${info.lastInsertRowid}`,
+    });
     return NextResponse.json({ ok: true, id: info.lastInsertRowid });
   });
 }

@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+import { notify } from "@/lib/push";
+import { formatLong } from "@/lib/saturday";
 
 export async function GET(req: Request) {
   return withUser(async () => {
@@ -39,6 +41,14 @@ export async function POST(req: Request) {
         "INSERT INTO schedule (song_id, event_date, event_name, note, created_by) VALUES (?, ?, ?, ?, ?)"
       ).run(sid, event_date, event_name, note, user.id);
       added++;
+    }
+    if (added > 0) {
+      const others = (await db.prepare("SELECT id FROM users WHERE id != ?").all(user.id)) as { id: number }[];
+      notify(others.map(o => o.id), "programmes", {
+        title: `Programme de chants : ${event_name || "Culte"}`,
+        body: `${formatLong(event_date)} · ${added} chant${added > 1 ? "s" : ""} ajouté${added > 1 ? "s" : ""}`,
+        url: "/gestion", tag: `programme-${event_date}`,
+      });
     }
     return NextResponse.json({ ok: true, added });
   });

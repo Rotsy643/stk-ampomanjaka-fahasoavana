@@ -134,6 +134,14 @@ async function init() {
     PRIMARY KEY (option_id, user_id))`);
   // Réglages de l'application (photo de couverture…)
   await client.execute(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`);
+  // Notifications sur le téléphone : appareils abonnés et choix de chaque membre
+  await client.execute(`CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
+  await client.execute(`CREATE TABLE IF NOT EXISTS push_prefs (
+    user_id INTEGER PRIMARY KEY, messages INTEGER NOT NULL DEFAULT 1, likes INTEGER NOT NULL DEFAULT 1,
+    comments INTEGER NOT NULL DEFAULT 1, polls INTEGER NOT NULL DEFAULT 1, programmes INTEGER NOT NULL DEFAULT 1,
+    presence INTEGER NOT NULL DEFAULT 1, posts INTEGER NOT NULL DEFAULT 0)`);
 }
 
 const g = globalThis as unknown as { __stkReady?: Promise<void> };

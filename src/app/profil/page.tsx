@@ -3,6 +3,7 @@ import { sendFile } from "@/lib/upload-client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
+import NotificationSettings from "@/components/NotificationSettings";
 
 export default function ProfilPage() {
   const router = useRouter();
@@ -40,6 +41,7 @@ export default function ProfilPage() {
   }
 
   return (
+    <>
     <div className="card mx-auto max-w-md space-y-4 p-6">
       <h1 className="text-xl font-bold text-slate-800">Mon profil</h1>
       <div className="flex flex-col items-center gap-3">
@@ -62,5 +64,7 @@ export default function ProfilPage() {
       <button className="btn-primary w-full" onClick={save} disabled={busy}>Enregistrer</button>
       <p role="status" className="text-center text-sm text-slate-500">{message}</p>
     </div>
+    <NotificationSettings />
+    </>
   );
 }

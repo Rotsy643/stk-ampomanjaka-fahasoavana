@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+import { notify, snippet } from "@/lib/push";
 
 async function isMember(convId: number, userId: number) {
   const conv = await db.prepare("SELECT is_group FROM conversations WHERE id = ?").get(convId) as
@@ -63,6 +64,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const info = await db.prepare(
       "INSERT INTO messages (conversation_id, user_id, content, attachment_url, attachment_name, attachment_kind) VALUES (?, ?, ?, ?, ?, ?)"
     ).run(convId, user.id, text, url, name, kind);
+
+    // Notification aux autres membres de la conversation (le groupe STK = tous les membres)
+    const conv = (await db.prepare("SELECT is_group, name FROM conversations WHERE id = ?").get(convId)) as { is_group: number; name: string };
+    const rows = (conv.is_group && conv.name === "STK"
+      ? await db.prepare("SELECT id as user_id FROM users WHERE id != ?").all(user.id)
+      : await db.prepare("SELECT user_id FROM conversation_members WHERE conversation_id = ? AND user_id != ?").all(convId, user.id)) as { user_id: number }[];
+    const preview = text ? snippet(text)
+      : kind === "image" ? "📷 Photo" : kind === "video" ? "🎥 Vidéo" : kind === "voice" ? "🎤 Message vocal" : `📎 ${name}`;
+    notify(rows.map(r => r.user_id), "messages", {
+      title: conv.is_group ? `${user.name} · ${conv.name || "Groupe"}` : user.name,
+      body: preview, url: "/chat", tag: `chat-${convId}`,
+    });
     return NextResponse.json({ ok: true, id: info.lastInsertRowid });
   });
 }

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
+import { notify, snippet } from "@/lib/push";
 
 const RECENT = "SELECT id FROM polls ORDER BY id DESC LIMIT 50";
 
@@ -55,6 +56,8 @@ export async function POST(req: Request) {
     for (let i = 0; i < options.length; i++) {
       await db.prepare("INSERT INTO poll_options (poll_id, label, position) VALUES (?, ?, ?)").run(info.lastInsertRowid, options[i], i);
     }
+    const others = (await db.prepare("SELECT id FROM users WHERE id != ?").all(user.id)) as { id: number }[];
+    notify(others.map(o => o.id), "polls", { title: `Nouveau sondage de ${user.name}`, body: snippet(question), url: "/presence", tag: `poll-${info.lastInsertRowid}` });
     return NextResponse.json({ ok: true, id: info.lastInsertRowid });
   });
 }

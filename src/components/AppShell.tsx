@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatLong, formatDeadline } from "@/lib/saturday";
+import { forgetThisDevice } from "@/lib/push-client";
 
 const NAV = [
   { href: "/", label: "Accueil", icon: Home },
@@ -35,6 +36,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
 
   async function logout() {
     try { sessionStorage.removeItem("stk-presence-later"); } catch {}
+    await forgetThisDevice();
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/login");
     router.refresh();
