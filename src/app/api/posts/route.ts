@@ -4,15 +4,13 @@ import { withUser } from "@/lib/api";
 import { notify, snippet } from "@/lib/push";
 
 export async function GET() {
-  return withUser(async (user) => {
+  return withUser(async () => {
     const rows = await db.prepare(`
       SELECT p.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice,
-        (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) as like_count,
-        (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) as liked_by_me,
         (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) as comment_count
       FROM posts p JOIN users u ON u.id = p.user_id
       ORDER BY p.created_at DESC, p.id DESC LIMIT 100
-    `).all(user.id);
+    `).all();
     const comments = await db.prepare(`
       SELECT c.*, u.name as author_name, u.avatar as author_avatar, u.voice as author_voice FROM comments c
       JOIN users u ON u.id = c.user_id ORDER BY c.created_at ASC
@@ -22,7 +20,13 @@ export async function GET() {
       if (!byPost.has(c.post_id)) byPost.set(c.post_id, []);
       byPost.get(c.post_id)!.push(c);
     }
-    const posts = (rows as any[]).map(p => ({ ...p, comments: byPost.get(p.id) || [] }));
+    const reactions = await db.prepare(`
+      SELECT l.post_id, l.user_id, l.emoji, u.name, u.voice, u.avatar FROM post_likes l
+      JOIN users u ON u.id = l.user_id ORDER BY u.name COLLATE NOCASE
+    `).all();
+    const posts = (rows as any[]).map(p => ({
+      ...p, comments: byPost.get(p.id) || [], reactions: (reactions as any[]).filter(r => r.post_id === p.id),
+    }));
     return NextResponse.json({ posts });
   });
 }

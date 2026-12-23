@@ -139,6 +139,10 @@ async function init() {
   await client.execute(`CREATE TABLE IF NOT EXISTS message_reactions (
     message_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL,
     PRIMARY KEY (message_id, user_id))`);
+  // Réactions aux publications : les anciens « j'aime » deviennent « J'adore »
+  const likes = await client.execute("PRAGMA table_info(post_likes)");
+  if (!likes.rows.some(r => r.name === "emoji")) await client.execute("ALTER TABLE post_likes ADD COLUMN emoji TEXT NOT NULL DEFAULT '❤️'");
+  await client.execute("UPDATE message_reactions SET emoji = '❤️' WHERE emoji = '👍'");
   // Agenda : programme de l'année
   await client.execute(`CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, date TEXT NOT NULL, end_date TEXT NOT NULL,

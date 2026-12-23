@@ -59,7 +59,7 @@ export default function NotificationPrompt() {
         <p className="text-sm font-semibold text-slate-800">Recevez les notifications sur votre téléphone</p>
         <p className="mt-0.5 text-sm text-slate-500">
           {mode === "ask"
-            ? "Messages, j'aime, commentaires, sondages, rappel de présence : soyez prévenu même quand l'application est fermée."
+            ? "Messages, réactions, commentaires, sondages, rappel de présence : soyez prévenu même quand l'application est fermée."
             : "Pour les recevoir sur iPhone, installez d'abord l'application : bouton Partager de Safari, puis « Sur l'écran d'accueil »."}
         </p>
         <div className="mt-3 flex gap-2">

@@ -5,7 +5,7 @@ import { currentEndpoint, isIos, isStandalone, pushSupported, subscribeDevice, u
 
 const LABELS: Record<string, string> = {
   messages: "Messages du chat",
-  likes: "J'aime sur mes publications",
+  likes: "Réactions à mes publications",
   comments: "Commentaires et réponses",
   polls: "Nouveaux sondages",
   programmes: "Programmes de chants",
@@ -98,7 +98,7 @@ export default function NotificationSettings() {
 
       {info.enabled && supported && permission !== "denied" && !active && (
         <>
-          <p className="text-sm text-slate-500">Recevez une alerte sur ce téléphone pour les messages, les j&apos;aime, les commentaires et plus encore.</p>
+          <p className="text-sm text-slate-500">Recevez une alerte sur ce téléphone pour les messages, les réactions, les commentaires et plus encore.</p>
           <button onClick={enable} disabled={busy} className="btn-primary w-full">
             {busy ? <Loader2 size={16} className="animate-spin" /> : <Bell size={16} />} Activer les notifications
           </button>

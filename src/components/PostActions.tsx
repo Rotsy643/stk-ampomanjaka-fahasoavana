@@ -104,7 +104,7 @@ export default function PostActions({ post, me, onDone }: Props) {
               </>
             ) : (
               <p className="text-sm text-slate-600">
-                Les commentaires, les j&apos;aime, les photos et les vidéos seront supprimés aussi. C&apos;est définitif.
+                Les commentaires, les réactions, les photos et les vidéos seront supprimés aussi. C&apos;est définitif.
               </p>
             )}
 
