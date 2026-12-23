@@ -2,16 +2,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { withUser } from "@/lib/api";
 import { notify, snippet } from "@/lib/push";
-
-async function isMember(convId: number, userId: number) {
-  const conv = await db.prepare("SELECT is_group FROM conversations WHERE id = ?").get(convId) as
-    | { is_group: number }
-    | undefined;
-  if (!conv) return false;
-  if (conv.is_group) return true;
-  return !!await db.prepare("SELECT 1 FROM conversation_members WHERE conversation_id = ? AND user_id = ?")
-    .get(convId, userId);
-}
+import { isMember } from "@/lib/chat";
 
 export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
   return withUser(async (user) => {
@@ -36,7 +27,12 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const reads = await db.prepare(
       "SELECT user_id, last_read_id FROM conversation_reads WHERE conversation_id = ? AND user_id != ?"
     ).all(convId, user.id);
-    return NextResponse.json({ messages, reads });
+    const reactions = await db.prepare(`
+      SELECT r.message_id, r.user_id, r.emoji, u.name FROM message_reactions r
+      JOIN messages m ON m.id = r.message_id JOIN users u ON u.id = r.user_id
+      WHERE m.conversation_id = ?
+    `).all(convId);
+    return NextResponse.json({ messages, reads, reactions });
   });
 }
 

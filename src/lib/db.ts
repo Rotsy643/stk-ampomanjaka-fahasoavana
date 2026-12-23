@@ -134,6 +134,11 @@ async function init() {
     PRIMARY KEY (option_id, user_id))`);
   // Réglages de l'application (photo de couverture…)
   await client.execute(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`);
+  // Chat : messages modifiés et réactions (une par membre et par message)
+  if (!messages.rows.some(r => r.name === "edited_at")) await client.execute("ALTER TABLE messages ADD COLUMN edited_at TEXT NOT NULL DEFAULT ''");
+  await client.execute(`CREATE TABLE IF NOT EXISTS message_reactions (
+    message_id INTEGER NOT NULL, user_id INTEGER NOT NULL, emoji TEXT NOT NULL,
+    PRIMARY KEY (message_id, user_id))`);
   // Agenda : programme de l'année
   await client.execute(`CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, date TEXT NOT NULL, end_date TEXT NOT NULL,

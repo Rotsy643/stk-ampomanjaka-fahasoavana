@@ -2,11 +2,12 @@
 import Avatar from "@/components/Avatar";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Plus, Send, Users, User, X, Check, CheckCheck, Paperclip, Mic, Trash2, FileText } from "lucide-react";
+import { ArrowLeft, Plus, Send, Users, User, X, Check, CheckCheck, Paperclip, Mic, Trash2, FileText, Pencil, SmilePlus } from "lucide-react";
 import Lightbox from "@/components/Lightbox";
 import Link from "next/link";
 import { lastSeen } from "@/lib/presence";
 import { sendFile } from "@/lib/upload-client";
+import { REACTIONS } from "@/lib/reactions";
 
 type Member = { id: number; name: string; avatar?: string; last_seen?: string | null; online?: number };
 type Conversation = {
@@ -15,8 +16,9 @@ type Conversation = {
 };
 type Message = {
   id: number; content: string; user_id: number; author_name: string; author_avatar: string; created_at: string;
-  attachment_url: string; attachment_name: string; attachment_kind: string;
+  attachment_url: string; attachment_name: string; attachment_kind: string; edited_at: string;
 };
+type Reaction = { message_id: number; user_id: number; emoji: string; name: string };
 type Read = { user_id: number; last_read_id: number };
 type Attachment = { url: string; name: string; kind: string };
 
@@ -48,6 +50,10 @@ export default function ChatPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const activeId = active?.id;
   const openedRef = useRef(false);
+  const [reactions, setReactions] = useState<Reaction[]>([]);
+  const [menuFor, setMenuFor] = useState<number | null>(null);
+  const [editing, setEditing] = useState<Message | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // Arrivée depuis un profil : /chat?c=12 ouvre directement la discussion
   useEffect(() => {
@@ -76,9 +82,10 @@ export default function ChatPage() {
     if (!active || document.hidden) return;
     const res = await fetch(`/api/conversations/${active.id}/messages`);
     if (!res.ok) return;
-    const { messages, reads } = await res.json();
+    const { messages, reads, reactions } = await res.json();
     setMessages(messages || []);
     setReads(reads || []);
+    setReactions(reactions || []);
   }, [active]);
 
   useEffect(() => {
@@ -97,6 +104,7 @@ export default function ChatPage() {
   // Changement de conversation : on repart de zéro
   useEffect(() => {
     setMessages([]); setReads([]); setError(""); setShowMembers(false);
+    setReactions([]); setMenuFor(null); setEditing(null); setDraft("");
     return () => { keepRef.current = false; recorderRef.current?.state === "recording" && recorderRef.current.stop(); };
   }, [activeId]);
 
@@ -157,7 +165,45 @@ export default function ChatPage() {
     return !!res?.ok;
   }
 
+  function startEdit(m: Message) {
+    setMenuFor(null); setError("");
+    setEditing(m); setDraft(m.content);
+    inputRef.current?.focus();
+  }
+
+  function cancelEdit() {
+    setEditing(null); setDraft("");
+  }
+
+  async function saveEdit() {
+    const text = draft.trim();
+    if (!text || !active || !editing) return;
+    setError("");
+    const res = await fetch(`/api/conversations/${active.id}/messages/${editing.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: text }),
+    }).catch(() => null);
+    if (!res?.ok) { setError("Modification non enregistrée. Vérifiez la connexion."); return; }
+    cancelEdit();
+    await loadMessages();
+    await loadConversations();
+  }
+
+  async function react(messageId: number, emoji: string) {
+    if (!active) return;
+    setMenuFor(null); setError("");
+    const res = await fetch(`/api/conversations/${active.id}/messages/${messageId}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ emoji }),
+    }).catch(() => null);
+    if (!res?.ok) setError("Réaction non envoyée. Vérifiez la connexion.");
+    await loadMessages();
+  }
+
   async function sendMessage() {
+    if (editing) return saveEdit();
     const text = draft.trim();
     if (!text || !active) return;
     setDraft(""); setError("");
@@ -311,9 +357,13 @@ export default function ChatPage() {
             <div className="flex-1 space-y-2 overflow-y-auto bg-slate-50 p-4">
               {messages.map(m => {
                 const mine = m.user_id === meId;
+                const mineReaction = reactions.find(r => r.message_id === m.id && r.user_id === meId)?.emoji;
+                const grouped = REACTIONS.map(emoji => ({ emoji, list: reactions.filter(r => r.message_id === m.id && r.emoji === emoji) }))
+                  .filter(g => g.list.length);
                 return (
-                  <div key={m.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-                    <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-gradient-to-r from-brand-600 to-brand-500 text-white" : "rounded-bl-md bg-white text-slate-800"}`}>
+                  <div key={m.id} className={`flex flex-col ${mine ? "items-end" : "items-start"}`}>
+                    <div className={`flex max-w-full items-center gap-1 ${mine ? "flex-row-reverse" : ""}`}>
+                    <div className={`min-w-0 max-w-[80%] break-words rounded-2xl px-4 py-2 text-sm shadow-sm ${mine ? "rounded-br-md bg-gradient-to-r from-brand-600 to-brand-500 text-white" : "rounded-bl-md bg-white text-slate-800"}`}>
                       {!mine && !!active.is_group && <p className="mb-0.5 text-[11px] font-bold text-brand-600"><span className="mr-1 inline-block align-middle"><Avatar name={m.author_name} src={m.author_avatar} size={20} /></span>{m.author_name}</p>}
                       {m.attachment_kind === "image" && (
                         <button onClick={() => setPhoto(m.attachment_url)} className="block">
@@ -330,6 +380,7 @@ export default function ChatPage() {
                       )}
                       {!!m.content && <p className="whitespace-pre-wrap">{m.content}</p>}
                       <p className={`mt-1 flex items-center justify-end gap-1 text-[10px] ${mine ? "text-white/70" : "text-slate-400"}`}>
+                        {!!m.edited_at && <span>modifié</span>}
                         {new Date(m.created_at + "Z").toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
                         {mine && (readers(m.id) > 0
                           ? <CheckCheck size={13} aria-label="Lu" className="text-white" />
@@ -337,6 +388,38 @@ export default function ChatPage() {
                         {mine && !!current?.is_group && m.id === lastMine && readers(m.id) > 0 && <span>Vu par {readers(m.id)}</span>}
                       </p>
                     </div>
+                    <button type="button" onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}
+                      aria-label="Réagir ou modifier" aria-expanded={menuFor === m.id}
+                      className="shrink-0 rounded-full p-1.5 text-slate-400 hover:text-brand-600">
+                      <SmilePlus size={16} />
+                    </button>
+                    </div>
+                    {menuFor === m.id && (
+                      <div className="card mt-1 flex flex-wrap items-center gap-1 p-1">
+                        {REACTIONS.map(emoji => (
+                          <button key={emoji} type="button" onClick={() => react(m.id, emoji)} aria-pressed={mineReaction === emoji}
+                            className={`rounded-full px-1.5 py-1 text-lg ${mineReaction === emoji ? "bg-brand-100" : ""}`}>
+                            {emoji}
+                          </button>
+                        ))}
+                        {mine && !!m.content && (
+                          <button type="button" onClick={() => startEdit(m)} className="flex items-center gap-1 px-2 py-1 text-xs font-semibold text-brand-600">
+                            <Pencil size={14} /> Modifier
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {grouped.length > 0 && (
+                      <div className="mt-1 flex flex-wrap gap-1">
+                        {grouped.map(g => (
+                          <button key={g.emoji} type="button" onClick={() => react(m.id, g.emoji)}
+                            title={g.list.map(r => r.name).join(", ")}
+                            className={`rounded-full border px-2 py-0.5 text-xs ${mineReaction === g.emoji ? "border-brand-400 bg-brand-50 text-brand-700" : "border-slate-200 bg-white text-slate-600"}`}>
+                            {g.emoji} {g.list.length}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -344,6 +427,12 @@ export default function ChatPage() {
             </div>
             {(error || busy) && (
               <p role="status" className={`px-3 pt-2 text-xs ${error ? "text-red-500" : "text-slate-400"}`}>{error || "Envoi en cours…"}</p>
+            )}
+            {editing && (
+              <div className="flex items-center justify-between border-t border-slate-100 px-3 pt-2 text-xs text-slate-500">
+                <span className="flex items-center gap-1.5"><Pencil size={13} /> Modification du message</span>
+                <button type="button" onClick={cancelEdit} className="font-semibold text-brand-600">Annuler</button>
+              </div>
             )}
             {recording ? (
               <div className="flex items-center gap-3 border-t border-slate-100 p-3">
@@ -361,16 +450,16 @@ export default function ChatPage() {
             ) : (
               <div className="flex items-center gap-2 border-t border-slate-100 p-3">
                 <input ref={fileRef} type="file" accept={ACCEPT} onChange={pickFile} className="hidden" />
-                <button onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Joindre une photo ou un document"
+                <button onClick={() => fileRef.current?.click()} disabled={busy || !!editing} aria-label="Joindre une photo ou un document"
                   className="shrink-0 rounded-lg p-2 text-slate-500 hover:bg-slate-100 disabled:opacity-50">
                   <Paperclip size={20} />
                 </button>
-                <input className="input min-w-0" placeholder="Écrire un message…" value={draft}
+                <input ref={inputRef} className="input min-w-0" placeholder="Écrire un message…" value={draft}
                   onChange={e => setDraft(e.target.value)}
                   onKeyDown={e => e.key === "Enter" && !e.shiftKey && sendMessage()} />
-                {draft.trim() ? (
-                  <button onClick={sendMessage} aria-label="Envoyer" className="btn-primary !px-4">
-                    <Send size={16} />
+                {draft.trim() || editing ? (
+                  <button onClick={sendMessage} aria-label={editing ? "Enregistrer la modification" : "Envoyer"} className="btn-primary !px-4">
+                    {editing ? <Check size={16} /> : <Send size={16} />}
                   </button>
                 ) : (
                   <button onClick={startRecording} disabled={busy} aria-label="Enregistrer un message vocal" className="btn-primary !px-4">
