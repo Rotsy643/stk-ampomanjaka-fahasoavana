@@ -134,6 +134,11 @@ async function init() {
     PRIMARY KEY (option_id, user_id))`);
   // Réglages de l'application (photo de couverture…)
   await client.execute(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '')`);
+  // Agenda : programme de l'année
+  await client.execute(`CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, date TEXT NOT NULL, end_date TEXT NOT NULL,
+    time TEXT NOT NULL DEFAULT '', location TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '',
+    created_by INTEGER NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')))`);
   // Notifications sur le téléphone : appareils abonnés et choix de chaque membre
   await client.execute(`CREATE TABLE IF NOT EXISTS push_subscriptions (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, endpoint TEXT NOT NULL UNIQUE,

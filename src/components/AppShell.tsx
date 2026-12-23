@@ -4,7 +4,7 @@ import Avatar from "@/components/Avatar";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Home, Music, ListMusic, MessageCircle, Music4, Sunrise, LogOut, Menu, X, SunMoon, Users, FolderOpen, CalendarCheck
+  Home, Music, ListMusic, MessageCircle, Music4, Sunrise, LogOut, Menu, X, SunMoon, Users, FolderOpen, CalendarCheck, CalendarDays
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { formatLong, formatDeadline } from "@/lib/saturday";
@@ -14,6 +14,7 @@ const NAV = [
   { href: "/", label: "Accueil", icon: Home },
   { href: "/chants", label: "Chants", icon: Music },
   { href: "/gestion", label: "Gestion", icon: ListMusic },
+  { href: "/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/chat", label: "Chat", icon: MessageCircle },
   { href: "/instruments", label: "Instruments", icon: Music4 },
   { href: "/mofonaina", label: "Mofon'aina", icon: Sunrise },
@@ -131,7 +132,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
       {open && (
         <div className="fixed inset-0 z-30 bg-black/30 lg:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] space-y-1 rounded-2xl bg-white p-3 shadow-lg">
-            {NAV.filter(n => ["/gestion", "/instruments", "/membres", "/mediatheque", "/presence"].includes(n.href)).map(({ href, label, icon: Icon }) => (
+            {NAV.filter(n => ["/agenda", "/gestion", "/instruments", "/membres", "/mediatheque", "/presence"].includes(n.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} onClick={() => setOpen(false)}
                 className={`nav-item ${isActive(href) ? "nav-item-active" : ""}`}>
                 <Icon size={18} /> {label}{badge(href)}
@@ -148,7 +149,7 @@ export default function AppShell({ user, children }: { user: User; children: Rea
       )}
 
       <nav className="fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
-        {NAV.filter(n => !["/gestion", "/instruments", "/membres", "/mediatheque", "/presence"].includes(n.href)).map(({ href, label, icon: Icon }) => (
+        {NAV.filter(n => !["/agenda", "/gestion", "/instruments", "/membres", "/mediatheque", "/presence"].includes(n.href)).map(({ href, label, icon: Icon }) => (
           <Link key={href} href={href} onClick={() => setOpen(false)}
             className={`flex flex-1 flex-col items-center gap-1 py-2 text-[11px] font-medium ${isActive(href) ? "text-brand-600" : "text-slate-500"}`}>
             <span className="relative"><Icon size={20} /><span className="absolute -top-1 left-3">{badge(href)}</span></span> {label}
