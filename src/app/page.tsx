@@ -2,6 +2,7 @@
 import Lightbox from "@/components/Lightbox";
 import { sendFile } from "@/lib/upload-client";
 import Avatar from "@/components/Avatar";
+import PostActions from "@/components/PostActions";
 import Link from "next/link";
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -233,6 +234,7 @@ export default function AccueilPage() {
               </div>
               <p className="text-xs text-slate-400">{new Date(post.created_at + "Z").toLocaleString("fr-FR")}</p>
             </div>
+            {me && <PostActions post={post} me={me} onDone={load} />}
           </div>
           {post.content && <p className="mt-3 whitespace-pre-wrap text-[15px] leading-relaxed text-slate-800">{post.content}</p>}
           <MediaGrid media={post.media} />
